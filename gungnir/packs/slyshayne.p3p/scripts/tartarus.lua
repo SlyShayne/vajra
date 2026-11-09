@@ -28,7 +28,7 @@ local SHADOWS, SHADOW, SHADOW_SLOTS = 0x08E6B6D8, 0x740, 16
 -- How near the leader a Shadow has to be, in cells, for the game's minimap to show it, seen cell or not: on 2F
 -- it showed them 1.4 to 2.37 cells off and never 2.62 or more, so 2000 units.
 local RADAR = 2.5
-local DOT, GLOW_SIZE, GLOW_FRAMES = 28, 110, 75
+local DOT, GLOW_SIZE, GLOW_FRAMES, FIZZLE_FRAMES = 28, 64, 50, 24
 -- The floor's objects: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +0xC its type (0x4001 a
 -- chest; 0x4006 and 0x4007 something standing mid-room, likely the stairs), x at +0x14C and z at +0x154.
 local OBJECTS, OBJECT, OBJECT_SLOTS = 0x08E77294, 0x164, 16
@@ -180,12 +180,15 @@ end
 -- The Shadows the game's minimap would show, as crimson dots: still about and within RADAR of the leader. Each
 -- glows as it comes into sight. In a battle they stay where they were.
 local shownAt = {}      -- by slot, the frame a Shadow came into sight
+local lostAt, lastAt = {}, {}   -- by slot, the frame it went from sight, and where its dot was
+local animating = false -- a glow or a fizzle is playing: draw the Shadows every frame
 local function shadows(publish)
     if mem.u8(ON_FLOOR) == 0 then return end
     local m = mem.u32(LEADER)
     if not ram(m) then return end
     local lx, lz = f32(m + 0x40) / CELL_UNITS, f32(m + 0x48) / CELL_UNITS
-    local dots, glows, any = {}, {}, false
+    local glows, dots, any = {}, {}, false
+    animating = false
     for k = 0, SHADOW_SLOTS - 1 do
         local r = SHADOWS + k * SHADOW
         local alive = mem.u32(r + 0x154) ~= 0
@@ -204,19 +207,34 @@ local function shadows(publish)
             if x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5 and (x - lx) ^ 2 + (z - lz) ^ 2 <= RADAR * RADAR then
                 shown = true
                 local cx, cy = MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL
-                shownAt[k] = shownAt[k] or frame
+                if not shownAt[k] then shownAt[k] = frame end
+                lostAt[k], lastAt[k] = nil, { cx, cy }
                 local t = (frame - shownAt[k]) / GLOW_FRAMES
                 if t < 1 then
-                    -- A flash: full and wide for the first quarter, then shrinking into the dot as it fades.
-                    local fade = t < 0.25 and 1 or (1 - (t - 0.25) / 0.75) ^ 2
-                    local s = GLOW_SIZE * (1.15 - 0.55 * t)
-                    local glow = { kind = "image", src = "assets/shadow_glow.png", at = { cx - s / 2, cy - s / 2 },
+                    -- A flash: growing out fast, then fading as it keeps growing a little.
+                    animating = true
+                    local s = GLOW_SIZE * (t < 0.3 and 0.4 + 2 * t or 1)
+                    local fade = t < 0.3 and 1 or (1 - (t - 0.3) / 0.7) ^ 2
+                    glows[#glows + 1] = { kind = "image", src = "assets/shadow_glow.png", at = { cx - s / 2, cy - s / 2 },
                         size = { s, s }, opacity = fade }
-                    glows[#glows + 1] = glow
-                    glows[#glows + 1] = glow
                 end
                 dots[#dots + 1] = { kind = "image", src = "assets/shadow_dot.png", at = { cx - DOT / 2, cy - DOT / 2 },
                     size = { DOT, DOT } }
+            end
+        end
+        if not shown and lastAt[k] then
+            -- Gone from sight: where it was last, the dot fizzles (flickering) as it shrinks away.
+            lostAt[k] = lostAt[k] or frame
+            local t = (frame - lostAt[k]) / FIZZLE_FRAMES
+            if t < 1 then
+                animating = true
+                local cx, cy = lastAt[k][1], lastAt[k][2]
+                local s = DOT * (1 - t) ^ 0.7
+                local flicker = (frame // 3) % 2 == 0 and 1 or 0.45
+                dots[#dots + 1] = { kind = "image", src = "assets/shadow_dot.png", at = { cx - s / 2, cy - s / 2 },
+                    size = { s, s }, opacity = (1 - t) * flicker }
+            else
+                lostAt[k], lastAt[k] = nil, nil
             end
         end
         if not shown then shownAt[k] = nil end
@@ -327,7 +345,10 @@ local nextAt = 0
 
 function M.update(publish, f)
     frame = f
-    if frame < nextAt then return end
+    if frame < nextAt then
+        if animating then shadows(publish) end
+        return
+    end
     nextAt = frame + EVERY
     local female = (mem.u32(home.FEMALE_FLAGS) >> 7) & 1 == 1
     publish("female", female and 1 or 0)
@@ -361,7 +382,7 @@ end
 
 function M.reset()
     lastGrid, nextAt = nil, 0
-    shownAt = {}
+    shownAt, lostAt, lastAt = {}, {}, {}
 end
 
 function tap_member(i)
