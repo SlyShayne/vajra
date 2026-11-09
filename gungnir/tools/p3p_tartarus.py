@@ -5,7 +5,7 @@
 - face_<character>.png: the party's faces from the battle panel (data/battle/panel/btlpanel.bin, b_face<NN>.spr),
   by character number (1 him, 99 her, 2 Yukari, 3 Aigis, 4 Mitsuru, 5 Junpei, 7 Akihiko, 8 Ken, 9 Shinjiro,
   10 Koromaru), with a cyan outline as the battle panel has them.
-- pc_<id>.png: each Persona's head for the party cards, cut to the box at the card's top right and to the card's
+- pc_<id>.png: each Persona's head and shoulders for the party cards, cut to the box at the card's top right and to the card's
   light half (the diagonal the dark half ends at), fading out to the left and the bottom.
 - aff_<k>.png: the nine affinities' icons in the order the Persona screen shows them (Sl St Pi Fi Ic El Wi Li Da),
   and mark_<Wk|Str|Nul|Rpl|Dr>.png the marks under them, from the camp menu's sprite (data/init_free.bin, its
@@ -34,10 +34,29 @@ CARD = (472, 212)
 CARD_RADIUS = 12
 SPLIT = (320, 117)  # x where the card's light half starts, at its top and at its bottom
 PBOX = (190, 0, 282, 146)       # the Persona's box in the card: x, y, w, h
-# Personas whose face sits low in their picture: how far down to start the cut, as a share of the band.
-DROP = {192: 0.35}  # Io
-# And those too far left: how much further right to put them, as a share of the box's width.
-SHIFT = {198: 0.15}  # Hermes
+# The cut is this share of the figure's height (at least BUST_MIN px of the 256 px picture), or all of a figure
+# below BUST_WHOLE times that.
+BUST_SHARE = 0.36
+BUST_MIN = 84
+BUST_WHOLE = 1.1
+# Where the head is not what that finds (a beast's head, a face behind wings): the cut's centre x, top and height,
+# in px of the 256 px picture, with the head's x at 62% of the box's width.
+CROP = {2: (150, 20, 100), 3: (148, 50, 84), 9: (150, 5, 110), 15: (142, 65, 70), 18: (155, 15, 90),
+    27: (185, 75, 84), 29: (150, 0, 125), 31: (149, 30, 90), 32: (115, 15, 95), 33: (120, 45, 75), 34: (170, 90, 80),
+    39: (118, 25, 75), 40: (150, 35, 65), 46: (145, 35, 100), 47: (127, 25, 70), 50: (140, 20, 75), 54: (150, 5, 80),
+    55: (143, 22, 70), 56: (134, 25, 80), 61: (140, 25, 70), 66: (140, 15, 80), 74: (135, 20, 85), 81: (143, 25, 80),
+    86: (165, 75, 70), 89: (145, 10, 65), 90: (108, 35, 85), 92: (105, 70, 70), 94: (169, 35, 70), 95: (140, 25, 70),
+    96: (137, 22, 120), 97: (150, 25, 80), 98: (165, 40, 80), 99: (128, 62, 95), 100: (127, 15, 75),
+    101: (120, 75, 85), 103: (150, 45, 65), 104: (136, 45, 85), 105: (150, 20, 85), 108: (145, 65, 75),
+    110: (145, 45, 95), 111: (145, 60, 95), 112: (148, 30, 75), 114: (150, 10, 85), 115: (140, 85, 80),
+    116: (153, 5, 90), 118: (141, 8, 80), 120: (121, 40, 75), 121: (140, 60, 85), 125: (148, 15, 75),
+    126: (125, 30, 75), 130: (140, 50, 70), 133: (150, 60, 75), 134: (125, 40, 70), 135: (145, 70, 70),
+    136: (140, 90, 70), 138: (147, 35, 75), 140: (140, 25, 75), 141: (160, 45, 95), 143: (148, 30, 70),
+    144: (150, 100, 70), 145: (144, 22, 90), 150: (130, 62, 75), 151: (150, 50, 70), 156: (145, 35, 70),
+    158: (160, 48, 70), 160: (125, 105, 65), 161: (150, 20, 75), 162: (115, 40, 75), 163: (134, 12, 80),
+    165: (145, 70, 65), 166: (150, 5, 85), 167: (85, 55, 85), 192: (147, 30, 100), 193: (143, 60, 85),
+    194: (142, 30, 80), 195: (140, 40, 80), 197: (150, 5, 80), 198: (158, 15, 85), 199: (150, 10, 85),
+    200: (143, 18, 85), 201: (151, 12, 85), 203: (160, 30, 85)}
 ICON_SCALE = 3      # the camp menu's 16 px icons
 # The camp sprite's first picture: 16 px icons in a row from (1, 223), 17 apart. 7 is Almighty, 8 Light, 9 Dark.
 ICONS = [0, 1, 2, 3, 4, 5, 6, 8, 9]
@@ -103,23 +122,31 @@ def smoothstep(t):
     return t * t * (3 - 2 * t)
 
 
-def card_head(im, pid, fade_left=0.5, fade_bottom=0.4, zoom=0.55):
-    """The Persona's head for the card, found as p3p_home.headshot() finds it."""
+def bust_window(a):
+    """The part of the picture to show, as (centre x, top, height): the figure's head and shoulders, or all of a
+    small figure. `a` is its mask with thin parts (wings, weapons, hair strands) eroded away."""
+    x0, y0, x1, y1 = a.getbbox()
+    fh = y1 - y0
+    sh = round(min(fh * BUST_WHOLE, max(fh * BUST_SHARE, BUST_MIN)))
+    top = y0 - round(sh * 0.06)
+    band = a.crop((x0, y0, x1, y0 + round(sh * 0.6)))
+    cols = [sum(band.crop((x, 0, x + 1, band.height)).getdata()) for x in range(band.width)]
+    cx = x0 + sum(i * c for i, c in enumerate(cols)) / (sum(cols) or 1)
+    if sh >= fh * BUST_WHOLE:
+        cx = (x0 + x1) / 2
+    return cx, top, sh
+
+
+def card_head(im, pid, fade_left=0.5, fade_bottom=0.4):
+    """The Persona's head and shoulders for the card."""
     im = H.cleaned(im)
     a = im.getchannel("A").point(lambda v: 255 if v > 40 else 0).filter(ImageFilter.MinFilter(11))
-    box = a.getbbox()
-    if not box:
+    if not a.getbbox():
         return None
-    x0, y0, x1, y1 = box
-    side = max(40, min(x1 - x0, round((y1 - y0) * 0.4)))
-    band = a.crop((x0, y0, x1, y0 + side))
-    cols = [sum(band.crop((x, 0, x + 1, side)).getdata()) for x in range(band.width)]
-    cx = x0 + sum(i * c for i, c in enumerate(cols)) / (sum(cols) or 1)
     bx, by, w, h = PBOX
-    sh = round(side * zoom)
+    cx, top, sh = CROP.get(pid) or bust_window(a)
     sw = round(sh * w / h)
-    left = round(cx - sw * (0.62 + SHIFT.get(pid, 0)))
-    top = y0 - round(side * 0.04) + round(side * DROP.get(pid, 0))
+    left = round(cx - sw * 0.62)
     pic = Image.new("RGBA", (sw, sh))
     pic.alpha_composite(im.crop((left, top, left + sw, top + sh)))
     pic = H.smooth(pic, (w, h))
