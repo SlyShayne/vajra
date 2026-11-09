@@ -426,11 +426,14 @@
             ] },
             // The party.
             { "type": "group", "repeat": "4", "repeat_var": "i", "rect": [744, "112 + 244 * {i}", 472, 212], "visible": "{i} < t_n", "children": [
-              { "type": "rect", "rect": [0, 0, 472, 212], "bg": "{g} ? '#FFD3E2' : '#73B5F7'", "radius": 12 },
+              // Cut in two: the face on the dark half, the Persona (cut to the light half already) and bars on the light.
+              { "type": "rect", "rect": [0, 0, 472, 212], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
+              { "type": "shape", "rect": [0, 0, 472, 212], "antialias": true, "shapes": [
+                { "kind": "polygon", "fill": "{g} ? '#FFD3E2' : '#73B5F7'", "points": [[320, 0], [460, 0], [463.1, 0.4], [466, 1.6], [468.5, 3.5], [470.4, 6], [471.6, 8.9], [472, 12], [472, 200], [471.6, 203.1], [470.4, 206], [468.5, 208.5], [466, 210.4], [463.1, 211.6], [460, 212], [117, 212]] },
+              ] },
               { "type": "rect", "rect": [0, 0, 472, 212], "bg": "#55F5B630", "radius": 12, "visible": "t_cond{i} == 3 || t_cond{i} == 5" },
-              { "type": "image", "rect": [300, 0, 172, 128], "src": "assets/game/ps_{t_pid{i}}.png" },
-              { "type": "rect", "rect": [40, 40, 132, 132], "rotate": "45", "origin": [0.5, 0.5], "bg": "{g} ? '#7A1033' : '#00305A'" },
-              { "type": "image", "rect": [30, 30, 152, 152], "src": "assets/game/face_{t_face{i}}.png" },
+              { "type": "image", "rect": [190, 0, 282, 146], "src": "assets/game/pc_{t_pid{i}}.png" },
+              { "type": "image", "rect": [4, -10, 220, 220], "src": "assets/game/face_{t_face{i}}.png" },
               { "type": "image", "rect": [196, 10, 66, 63], "src": "assets/game/mood_{t_cond{i}}.png" },
               { "type": "rect", "rect": [196, 82, 132, 40], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 6, "visible": "t_cond{i} == 3 || t_cond{i} == 5" },
               { "type": "label", "rect": [196, 86, 132, 30], "text": "{t_mood{i}}", "font": "assets/game/font_home_gold.json", "size": 52, "text_align": "center", "visible": "t_cond{i} == 3 || t_cond{i} == 5" },

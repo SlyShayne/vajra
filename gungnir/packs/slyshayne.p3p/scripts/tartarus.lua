@@ -10,6 +10,11 @@ local home = pack.require("scripts/home")
 local FLOOR_PTR, FLOOR_NAMES = 0x08E7DC5C, 0x08BBA9EC
 -- The map: 16x16 cells, a byte each (1 walked), by y * 16 + x (set at 0x088CC164).
 local EXPLORED = 0x08C3DC9C
+-- The floor's cells as they are, 16 bytes each in the same order: +2 the room, +7 and +8 its width and height in
+-- cells. The game marks only a 2x2 room's top-left cell walked, so the map fills in its other three.
+local CELLS = 0x08C3C70C
+-- 1 on the floor (camp menu open or not), 0 in a battle, whose leader matrix is the battle's.
+local ON_FLOOR = 0x08C3DD9C
 -- The party's leader on the floor: a matrix whose +0x30 and +0x38 are the way they face (x, z) and +0x40 and
 -- +0x48 where they are (x, z), 800 a cell, cell c centred on c * 800. x is east, z south, as the game's map has them.
 local LEADER = 0x08E79F70
@@ -92,9 +97,25 @@ local function map(publish, female)
     local grid = mem.read(EXPLORED, 256)
     if grid == lastGrid and female == lastFemale then return end
     lastGrid, lastFemale = grid, female
+    local cells = mem.read(CELLS, 256 * 16)
+    local seen = {}
+    for i = 0, 255 do
+        if grid:byte(i + 1) == 1 then
+            seen[i] = true
+            local room = cells:byte(i * 16 + 3)
+            if cells:byte(i * 16 + 8) == 2 and cells:byte(i * 16 + 9) == 2 then
+                for _, d in ipairs({ 1, 16, 17 }) do
+                    local j = i + d
+                    if j < 256 and cells:byte(j * 16 + 3) == room and cells:byte(j * 16 + 8) == 2 then
+                        seen[j] = true
+                    end
+                end
+            end
+        end
+    end
     local fill, edge = {}, {}
     local function walked(x, y)
-        return x >= 0 and x < 16 and y >= 0 and y < 16 and grid:byte(y * 16 + x + 1) == 1
+        return x >= 0 and x < 16 and y >= 0 and y < 16 and seen[y * 16 + x] == true
     end
     for y = 1, 14 do
         for x = 1, 14 do
@@ -123,6 +144,8 @@ local function leader(publish)
         publish("t_here", 0)
         return
     end
+    -- In a battle the arrow stays where the party was.
+    if mem.u8(ON_FLOOR) == 0 then return end
     local x, z = f32(m + 0x40) / CELL_UNITS, f32(m + 0x48) / CELL_UNITS
     local fx, fz = f32(m + 0x30), f32(m + 0x38)
     publish("t_here", 1)
