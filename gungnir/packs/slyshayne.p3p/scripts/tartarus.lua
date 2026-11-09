@@ -19,9 +19,14 @@ local ON_FLOOR = 0x08C3DD9C
 -- The floor's Shadows: records SHADOW apart, each pointing at itself at +0x150, with its think task at +0x154 and
 -- its mover task at +0x158 (the tasks' data at +0x38), and where it was placed at +0x140 (x, z at +0x148). Where
 -- it is now is 0x470 before its mover's data, which is true of the first four of 2F's five; the fifth's object
--- lies elsewhere, and for a Shadow like that the map uses where it was placed.
+-- lies elsewhere, and for a Shadow like that the map uses where it was placed. A Shadow beaten keeps its record
+-- but has no tasks (in a battle none has; the map holds still then).
 local SHADOWS, SHADOW, SHADOW_SLOTS = 0x08E6B6D8, 0x740, 16
 local SHADOW_COLOUR = "#E8413A"
+-- The floor's objects: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +0xC its type (0x4001 a
+-- chest; 0x4006 and 0x4007 something standing mid-room, likely the stairs), x at +0x14C and z at +0x154.
+local OBJECTS, OBJECT, OBJECT_SLOTS = 0x08E77294, 0x164, 16
+local CHEST_TYPES = { [0x4001] = true, [0x4002] = true }
 -- The party's leader on the floor: a matrix whose +0x30 and +0x38 are the way they face (x, z) and +0x40 and
 -- +0x48 where they are (x, z), 800 a cell, cell c centred on c * 800. x is east, z south, as the game's map has them.
 local LEADER = 0x08E79F70
@@ -59,6 +64,7 @@ local frame = 0
 local sel = nil         -- the member whose panel is open (0 the protagonist), or none
 local members = {}
 local lastGrid, lastFemale = nil, nil
+local seen = {}         -- the cells walked or seen, by y * 16 + x, 2x2 rooms filled in
 
 local function ram(a)
     return a >= 0x08800000 and a < 0x0A000000
@@ -105,7 +111,7 @@ local function map(publish, female)
     if grid == lastGrid and female == lastFemale then return end
     lastGrid, lastFemale = grid, female
     local cells = mem.read(CELLS, 256 * 16)
-    local seen = {}
+    seen = {}
     for i = 0, 255 do
         if grid:byte(i + 1) == 1 then
             seen[i] = true
@@ -157,24 +163,28 @@ local function leader(publish)
     publish("t_ang", math.deg(math.atan(fz, fx)))
 end
 
+-- On the map, and in a cell already walked or seen (cell c is centred on c).
 local function onMap(x, z)
-    return x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5
+    if not (x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5) then return false end
+    return seen[math.floor(z + 0.5) * 16 + math.floor(x + 0.5)] == true
 end
 
--- The Shadows, as red dots. In a battle they stay where they were.
+-- The Shadows still about, as red dots. In a battle they stay where they were.
 local function shadows(publish)
     if mem.u8(ON_FLOOR) == 0 then return end
-    local dots = {}
+    local dots, any = {}, false
     for k = 0, SHADOW_SLOTS - 1 do
         local r = SHADOWS + k * SHADOW
-        if mem.u32(r + 0x150) == r then
+        local alive = mem.u32(r + 0x154) ~= 0
+        any = any or alive
+        if mem.u32(r + 0x150) == r and alive then
             local x, z
             local mover = mem.u32(r + 0x158)
             local data = ram(mover) and mem.u32(mover + 0x38) or 0
             if ram(data) then
                 x, z = f32(data - 0x470) / CELL_UNITS, f32(data - 0x468) / CELL_UNITS
             end
-            if not (x and onMap(x, z)) then
+            if not (x and x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5) then
                 x, z = f32(r + 0x140) / CELL_UNITS, f32(r + 0x148) / CELL_UNITS
             end
             if onMap(x, z) then
@@ -182,7 +192,29 @@ local function shadows(publish)
             end
         end
     end
+    -- Just back from a battle the field's tasks may not be made yet: keep what was there.
+    if not any then return end
     publish("t_shadows", json.encode(dots))
+end
+
+-- The chests not yet opened, as small gold boxes.
+local function chests(publish)
+    if mem.u8(ON_FLOOR) == 0 then return end
+    local boxes = {}
+    for k = 0, OBJECT_SLOTS - 1 do
+        local r = OBJECTS + k * OBJECT
+        if mem.u32(r) == 1 and mem.u32(r + 4) == 0 and CHEST_TYPES[mem.u32(r + 0xC)] then
+            local x, z = f32(r + 0x14C) / CELL_UNITS, f32(r + 0x154) / CELL_UNITS
+            if onMap(x, z) then
+                local cx, cy = MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL
+                boxes[#boxes + 1] = { kind = "rect", at = { cx - 13, cy - 10 }, size = { 26, 20 }, radius = 3,
+                    fill = "#F5B630", color = "#5A3A08", width = 3 }
+                boxes[#boxes + 1] = { kind = "line", points = { { cx - 12, cy - 2 }, { cx + 12, cy - 2 } },
+                    color = "#5A3A08", width = 3 }
+            end
+        end
+    end
+    publish("t_chests", json.encode(boxes))
 end
 
 local function persona(p)
@@ -271,6 +303,7 @@ function M.update(publish, f)
     publish("female", female and 1 or 0)
     header(publish)
     map(publish, female)
+    chests(publish)
     shadows(publish)
     leader(publish)
     members = party()
