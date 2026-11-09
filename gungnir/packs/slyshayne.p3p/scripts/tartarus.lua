@@ -14,6 +14,9 @@ local EXPLORED = 0x08C3DC9C
 -- cells, and +1 is 1 on a room's top-left cell only. The game marks only a 2x2 room's top-left cell walked, so the
 -- map fills in its other three.
 local CELLS = 0x08C3C70C
+-- +11 of a cell: its ways through, low nibble 1 north, 2 west, 4 south, 8 east (a 2x2 room's own cells included;
+-- the high nibble has only those out of the room).
+local PASSAGES = 11
 -- 1 on the floor (camp menu open or not), 0 in a battle, whose leader matrix is the battle's.
 local ON_FLOOR = 0x08C3DD9C
 -- The floor's Shadows: records SHADOW apart, each pointing at itself at +0x150, with its think task at +0x154 and
@@ -22,7 +25,10 @@ local ON_FLOOR = 0x08C3DD9C
 -- lies elsewhere, and for a Shadow like that the map uses where it was placed. A Shadow beaten keeps its record
 -- but has no tasks (in a battle none has; the map holds still then).
 local SHADOWS, SHADOW, SHADOW_SLOTS = 0x08E6B6D8, 0x740, 16
-local SHADOW_COLOUR = "#E8413A"
+-- How near the leader a Shadow has to be, in cells, for the game's minimap to show it, seen cell or not: on 2F
+-- it showed them 1.4 to 2.37 cells off and never 2.62 or more, so 2000 units.
+local RADAR = 2.5
+local DOT, GLOW_SIZE, GLOW_FRAMES = 28, 110, 75
 -- The floor's objects: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +0xC its type (0x4001 a
 -- chest; 0x4006 and 0x4007 something standing mid-room, likely the stairs), x at +0x14C and z at +0x154.
 local OBJECTS, OBJECT, OBJECT_SLOTS = 0x08E77294, 0x164, 16
@@ -105,7 +111,8 @@ local function header(publish)
     publish("t_floor_x", 28 + math.floor(textWidth(block, 104) * 1.25) + 24)
 end
 
--- The walked cells as one filled path, and their outline: the edges a walked cell shares with one that isn't.
+-- The walked cells as one filled path, and their walls: every side with no way through, so a way on into cells
+-- not yet seen shows as a gap, as on the game's map.
 local function map(publish, female)
     local grid = mem.read(EXPLORED, 256)
     if grid == lastGrid and female == lastFemale then return end
@@ -131,10 +138,11 @@ local function map(publish, female)
             if walked(x, y) then
                 local px, py = MAP_X + (x - 1) * CELL, MAP_Y + (y - 1) * CELL
                 fill[#fill + 1] = string.format("M%d %dh%dv%dh%dz", px, py, CELL, CELL, -CELL)
-                if not walked(x, y - 1) then edge[#edge + 1] = string.format("M%d %dh%d", px, py, CELL) end
-                if not walked(x, y + 1) then edge[#edge + 1] = string.format("M%d %dh%d", px, py + CELL, CELL) end
-                if not walked(x - 1, y) then edge[#edge + 1] = string.format("M%d %dv%d", px, py, CELL) end
-                if not walked(x + 1, y) then edge[#edge + 1] = string.format("M%d %dv%d", px + CELL, py, CELL) end
+                local open = cells:byte((y * 16 + x) * 16 + PASSAGES + 1) & 0x0F
+                if open & 1 == 0 then edge[#edge + 1] = string.format("M%d %dh%d", px, py, CELL) end
+                if open & 4 == 0 then edge[#edge + 1] = string.format("M%d %dh%d", px, py + CELL, CELL) end
+                if open & 2 == 0 then edge[#edge + 1] = string.format("M%d %dv%d", px, py, CELL) end
+                if open & 8 == 0 then edge[#edge + 1] = string.format("M%d %dv%d", px + CELL, py, CELL) end
             end
         end
     end
@@ -169,14 +177,20 @@ local function onMap(x, z)
     return seen[math.floor(z + 0.5) * 16 + math.floor(x + 0.5)] == true
 end
 
--- The Shadows still about, as red dots. In a battle they stay where they were.
+-- The Shadows the game's minimap would show, as crimson dots: still about and within RADAR of the leader. Each
+-- glows as it comes into sight. In a battle they stay where they were.
+local shownAt = {}      -- by slot, the frame a Shadow came into sight
 local function shadows(publish)
     if mem.u8(ON_FLOOR) == 0 then return end
-    local dots, any = {}, false
+    local m = mem.u32(LEADER)
+    if not ram(m) then return end
+    local lx, lz = f32(m + 0x40) / CELL_UNITS, f32(m + 0x48) / CELL_UNITS
+    local dots, glows, any = {}, {}, false
     for k = 0, SHADOW_SLOTS - 1 do
         local r = SHADOWS + k * SHADOW
         local alive = mem.u32(r + 0x154) ~= 0
         any = any or alive
+        local shown = false
         if mem.u32(r + 0x150) == r and alive then
             local x, z
             local mover = mem.u32(r + 0x158)
@@ -187,14 +201,30 @@ local function shadows(publish)
             if not (x and x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5) then
                 x, z = f32(r + 0x140) / CELL_UNITS, f32(r + 0x148) / CELL_UNITS
             end
-            if onMap(x, z) then
-                dots[#dots + 1] = { kind = "circle", at = { MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL }, r = 11, fill = SHADOW_COLOUR, color = "#5A0F0C", width = 3 }
+            if x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5 and (x - lx) ^ 2 + (z - lz) ^ 2 <= RADAR * RADAR then
+                shown = true
+                local cx, cy = MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL
+                shownAt[k] = shownAt[k] or frame
+                local t = (frame - shownAt[k]) / GLOW_FRAMES
+                if t < 1 then
+                    -- A flash: full and wide for the first quarter, then shrinking into the dot as it fades.
+                    local fade = t < 0.25 and 1 or (1 - (t - 0.25) / 0.75) ^ 2
+                    local s = GLOW_SIZE * (1.15 - 0.55 * t)
+                    local glow = { kind = "image", src = "assets/shadow_glow.png", at = { cx - s / 2, cy - s / 2 },
+                        size = { s, s }, opacity = fade }
+                    glows[#glows + 1] = glow
+                    glows[#glows + 1] = glow
+                end
+                dots[#dots + 1] = { kind = "image", src = "assets/shadow_dot.png", at = { cx - DOT / 2, cy - DOT / 2 },
+                    size = { DOT, DOT } }
             end
         end
+        if not shown then shownAt[k] = nil end
     end
     -- Just back from a battle the field's tasks may not be made yet: keep what was there.
     if not any then return end
-    publish("t_shadows", json.encode(dots))
+    for _, d in ipairs(dots) do glows[#glows + 1] = d end
+    publish("t_shadows", json.encode(glows))
 end
 
 -- The chests not yet opened, as small gold boxes.
@@ -331,6 +361,7 @@ end
 
 function M.reset()
     lastGrid, nextAt = nil, 0
+    shownAt = {}
 end
 
 function tap_member(i)
