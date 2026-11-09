@@ -151,7 +151,8 @@ screen (y past 500).
 
 | Address | What |
 |---|---|
-| `0x08E96780` | Pointer to the clock's block while it's up (`0x09410110` here); its piece records start at +0x10. Also at `0x08F8CE44` |
+| task `darkness_time_proc` | The clock, a task in the field's pool round `0x08F8C000` (at `0x08F8CF00` going to Tartarus on 4/22; each pool task starts with a pointer to its name, 8 bytes on). The name's +0x38 holds the clock's block; its piece records start at +0x10. Flag 0x1429 comes on a second or two before the task does |
+| `0x08E96780` | Held the clock's block on the first night, but it's a shared slot: going to Tartarus it holds a file record (`/data/field2d/npc/npc_www.abin`). Don't use it |
 | record (0x34 bytes, 36 of them, slot 31 unused) | +0x4, +0x8 position; +0xC, +0x10 velocity a frame; +0x14 angle (degrees, clockwise); +0x18 its turn a frame; +0x1C zoom (shared: 1 until the burst, then up 0.03 a 30 Hz frame); +0x20 that step; +0x24.. per kind |
 
 Records 0-2 are the hands (all three at 360 the moment it's midnight), 3-14 the numerals (+0x2C, +0x30: 15.5, 8.5,

@@ -236,21 +236,29 @@ local GAME_FLAGS = 0x08E68298
 local function gameFlag(n)
     return (mem.u32(GAME_FLAGS + (n >> 5) * 4) >> (n & 31)) & 1 == 1
 end
--- The Dark Hour: the one flag the game sets as its clock scene begins (on through the green that follows).
--- Menus can take their colours from it.
+-- The Dark Hour: the one flag the game sets as its clock scene begins (on through the green that follows), a
+-- second or two before the clock shows. Menus can take their colours from it.
 local DARK_HOUR_FLAG = 0x1429
 local DARK_HOUR_GREEN = "#001400"  -- the green the game turns the screen at midnight
 -- After the clock, the game's screen holds black about 58 frames, then fades the green scene in over 38.
 local DARK_HOUR_WAIT, DARK_HOUR_FADE = 58, 38
 -- After the name keyboard the game's screen holds black about 40 frames more, then fades the dorm in.
 local KEYBOARD_WAIT = 40
+-- When the flag comes on in play, the green waits for the clock, for at most this many frames (a scene without one).
+local CLOCK_WAIT = 300
 local darkHourFrom = nil  -- the frame this screen's green starts coming in
 local wasUp = nil         -- the wait after what covered it last frame (the clock, the keyboard), if any
 local darkHourTint = 0
+local flagWas = nil       -- the flag last frame; nil after a state loads, so a save in the Dark Hour is green at once
+local clockDue = nil      -- the frame the flag came on, while the clock hasn't come yet
 
 -- This screen's green through the Dark Hour, once the clock or the name keyboard (which cover it) is gone.
 local function darkHour(clockUp, keyboardUp)
-    local up = (clockUp and DARK_HOUR_WAIT) or (keyboardUp and KEYBOARD_WAIT) or nil
+    local on = gameFlag(DARK_HOUR_FLAG)
+    if on and flagWas == false then clockDue = frame end
+    flagWas = on
+    if not on or clockUp or (clockDue and frame - clockDue >= CLOCK_WAIT) then clockDue = nil end
+    local up = (clockUp and DARK_HOUR_WAIT) or (keyboardUp and KEYBOARD_WAIT) or (clockDue and 0) or nil
     if not gameFlag(DARK_HOUR_FLAG) or up then
         darkHourFrom = nil
     elseif not darkHourFrom then
@@ -468,7 +476,7 @@ function update(info)
     patchChoices()
     choice()
     local keyboardUp = keyboard.update(publish, frame, choiceWindow ~= nil, darkHourTint)
-    local clockUp = clock.update(publish, frame)
+    local clockUp = clock.update(publish, frame, gameFlag(DARK_HOUR_FLAG))
     darkHour(clockUp, keyboardUp)
     local phase = mem.u32(TITLE_PHASE)
     local s = screenFor(phase)
@@ -622,4 +630,10 @@ function tap_pick(side)
         input.press(side == 0 and "left" or "right", 6)
     end
     finish(6)
+end
+
+-- A loaded state may be in the Dark Hour already: that's not its flag coming on in play.
+function on_state_loaded()
+    flagWas = nil
+    clockDue = nil
 end
