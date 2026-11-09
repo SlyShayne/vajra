@@ -11,6 +11,7 @@
   and mark_<Wk|Str|Nul|Rpl|Dr>.png the marks under them, from the camp menu's sprite (data/init_free.bin, its
   init/camp.bin, c_main_01.spr).
 - map_<chest|teleporter|stairs>.png: the minimap's markers for them (data/init_free.bin, smap/i_mini_map01.spr).
+- shadow_alert.png: the red "!" over a Shadow coming at the party (data/field/pack/dng_init.pac, F_HAKEN.EPL).
 
 Needs Pillow. The bundles are archives of named entries: a 32-byte name, its size at +32, its data at +44; a
 sprite's pictures are TMX0 files (gungnir/tools/p3p_home.py reads them).
@@ -47,6 +48,9 @@ MARKS = {"Dr": (76, 76, 93, 85), "Rpl": (98, 75, 113, 87), "Wk": (55, 93, 71, 10
 # minimap: the glint sits on the chest, the ring on the teleporter. The stairs' glyph is also on smap8.tmx.
 MINIMAP = {"chest": (3, 17, 11, 26), "teleporter": (50, 19, 58, 27), "stairs": (33, 3, 45, 15)}
 MINIMAP_SCALE = 3
+# The "!" over a Shadow that has seen the party and comes at them (data/field/pack/dng_init.pac, F_HAKEN.EPL, an
+# atlas of its frames): the upright red one, as it stays once it has popped up.
+ALERT = (147, 134, 170, 188)
 
 
 def bundle(data):
@@ -151,6 +155,8 @@ def main(dst, cpk):
     markers = pictures(free["smap/i_mini_map01.spr"])[1]
     for name, box in MINIMAP.items():
         scaled(markers.crop(box), MINIMAP_SCALE).save(os.path.join(dst, "map_%s.png" % name))
+    dungeon = pac(H.cpk_read(cpk, idx["data/field/pack/dng_init.pac"]))
+    pictures(dungeon["F_HAKEN.EPL"])[0].crop(ALERT).save(os.path.join(dst, "shadow_alert.png"))
     camp = bundle(free["init/camp.bin"])
     icons, marks = pictures(camp["c_main_01.spr"])[:2]
     for k, i in enumerate(ICONS):

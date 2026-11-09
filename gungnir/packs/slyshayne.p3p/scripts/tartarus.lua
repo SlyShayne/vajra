@@ -29,10 +29,16 @@ local SHADOWS, SHADOW, SHADOW_SLOTS = 0x08E6B6D8, 0x740, 16
 -- it showed them 1.4 to 2.37 cells off and never 2.62 or more, so 2000 units.
 local RADAR = 2.5
 local DOT, GLOW_SIZE, GLOW_FRAMES, FIZZLE_FRAMES = 28, 64, 50, 24
--- The floor's objects: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +8 what it does (STAIRS the
--- stairs up, on 2F and 3F; a chest's is cleared as it's opened), x at +0x14C and z at +0x154. +0xC is its model.
+-- What a Shadow is doing: +2 of its think task's data, 4 wandering, 3 coming at the party (the game puts its "!"
+-- over it then; the think loop at 0x088E8680 runs 0x088E7140 for it), 5 going back where it was.
+local MODE, CHARGING = 2, 3
+local ALERT_W, ALERT_H, ALERT_FRAMES = 15, 35, 10
+-- The floor's chests: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +8 what it holds (0x2BFD a
+-- chest, 0x2BFC a gold one; cleared as it's opened), x at +0x14C and z at +0x154. +0xC is its model.
 local OBJECTS, OBJECT, OBJECT_SLOTS = 0x08E77294, 0x164, 16
-local STAIRS = 0x2BFC
+-- The stairs up are a room: the 2x2 room whose cells have STAIRS_ROOM at +2 (2F's and 3F's, against the game's
+-- minimap, which draws the step glyph in the room's middle).
+local ROOM, STAIRS_ROOM = 2, 8
 -- A teleporter is a record of the same shape on its own, with 5, 1 and its model 0x4400 at +4: 2F has one, ahead
 -- of the Shadows, and 3F none. Where it lies may move, so it's looked for in TELEPORTER_AREA once a floor.
 local TELEPORTER_AREA, TELEPORTER_KEY = 0x08E60000, "\5\0\0\0\1\0\0\0\0\68\0\0"
@@ -187,12 +193,13 @@ end
 local shownAt = {}      -- by slot, the frame a Shadow came into sight
 local lostAt, lastAt = {}, {}   -- by slot, the frame it went from sight, and where its dot was
 local animating = false -- a glow or a fizzle is playing: draw the Shadows every frame
+local alertAt = {}      -- by slot, the frame it started coming at the party
 local function shadows(publish)
     if mem.u8(ON_FLOOR) == 0 then return end
     local m = mem.u32(LEADER)
     if not ram(m) then return end
     local lx, lz = f32(m + 0x40) / CELL_UNITS, f32(m + 0x48) / CELL_UNITS
-    local glows, dots, any = {}, {}, false
+    local glows, dots, alerts, any = {}, {}, {}, false
     animating = false
     for k = 0, SHADOW_SLOTS - 1 do
         local r = SHADOWS + k * SHADOW
@@ -225,6 +232,20 @@ local function shadows(publish)
                 end
                 dots[#dots + 1] = { kind = "image", src = "assets/shadow_dot.png", at = { cx - DOT / 2, cy - DOT / 2 },
                     size = { DOT, DOT } }
+                -- Coming at the party: the game's "!" over it, springing up and settling.
+                local think = mem.u32(r + 0x154)
+                local data = ram(think) and mem.u32(think + 0x38) or 0
+                if ram(data) and mem.u8(data + MODE) == CHARGING then
+                    if not alertAt[k] then alertAt[k] = frame end
+                    local t = math.min((frame - alertAt[k]) / ALERT_FRAMES, 1)
+                    if t < 1 then animating = true end
+                    local s = t < 0.6 and t / 0.6 * 1.25 or 1.25 - 0.25 * (t - 0.6) / 0.4
+                    local w, h = ALERT_W * s, ALERT_H * s
+                    alerts[#alerts + 1] = { kind = "image", src = "assets/game/shadow_alert.png",
+                        at = { cx - w / 2, cy - DOT / 2 - h + 4 }, size = { w, h } }
+                else
+                    alertAt[k] = nil
+                end
             end
         end
         if not shown and lastAt[k] then
@@ -242,11 +263,12 @@ local function shadows(publish)
                 lostAt[k], lastAt[k] = nil, nil
             end
         end
-        if not shown then shownAt[k] = nil end
+        if not shown then shownAt[k], alertAt[k] = nil, nil end
     end
     -- Just back from a battle the field's tasks may not be made yet: keep what was there.
     if not any then return end
     for _, d in ipairs(dots) do glows[#glows + 1] = d end
+    for _, a in ipairs(alerts) do glows[#glows + 1] = a end
     publish("t_shadows", json.encode(glows))
 end
 
@@ -272,8 +294,7 @@ end
 local function marks(publish)
     if mem.u8(ON_FLOOR) == 0 then return end
     local out = {}
-    local function mark(name, r)
-        local x, z = f32(r + 0x14C) / CELL_UNITS, f32(r + 0x154) / CELL_UNITS
+    local function mark(name, x, z)
         if onMap(x, z) then
             local w, h = MARKS[name][1], MARKS[name][2]
             local cx, cy = MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL
@@ -286,14 +307,20 @@ local function marks(publish)
     if fl ~= teleporterFloor or (teleporter == false and frame - teleporterAt > 120) then
         teleporter, teleporterFloor, teleporterAt = findTeleporter(), fl, frame
     end
-    if teleporter and mem.u32(teleporter + 0xC) == 0x4400 then mark("teleporter", teleporter) end
+    local function at(r)
+        return f32(r + 0x14C) / CELL_UNITS, f32(r + 0x154) / CELL_UNITS
+    end
+    if teleporter and mem.u32(teleporter + 0xC) == 0x4400 then mark("teleporter", at(teleporter)) end
+    local cells = mem.read(CELLS, 256 * 16)
+    for i = 0, 255 do
+        if cells:byte(i * 16 + 2) == 1 and cells:byte(i * 16 + ROOM + 1) == STAIRS_ROOM then
+            mark("stairs", i % 16 + 0.5, i // 16 + 0.5)
+        end
+    end
     for k = 0, OBJECT_SLOTS - 1 do
         local r = OBJECTS + k * OBJECT
-        local what = mem.u32(r + 8)
-        if mem.u32(r) == 1 and what == STAIRS then
-            mark("stairs", r)
-        elseif mem.u32(r) == 1 and mem.u32(r + 4) == 0 and what ~= 0 then
-            mark("chest", r)
+        if mem.u32(r) == 1 and mem.u32(r + 4) == 0 and mem.u32(r + 8) ~= 0 then
+            mark("chest", at(r))
         end
     end
     publish("t_marks", json.encode(out))
@@ -416,7 +443,7 @@ end
 
 function M.reset()
     lastGrid, nextAt = nil, 0
-    shownAt, lostAt, lastAt = {}, {}, {}
+    shownAt, lostAt, lastAt, alertAt = {}, {}, {}, {}
     teleporter, teleporterFloor = nil, nil
 end
 
