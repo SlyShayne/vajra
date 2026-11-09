@@ -11,10 +11,17 @@ local FLOOR_PTR, FLOOR_NAMES = 0x08E7DC5C, 0x08BBA9EC
 -- The map: 16x16 cells, a byte each (1 walked), by y * 16 + x (set at 0x088CC164).
 local EXPLORED = 0x08C3DC9C
 -- The floor's cells as they are, 16 bytes each in the same order: +2 the room, +7 and +8 its width and height in
--- cells. The game marks only a 2x2 room's top-left cell walked, so the map fills in its other three.
+-- cells, and +1 is 1 on a room's top-left cell only. The game marks only a 2x2 room's top-left cell walked, so the
+-- map fills in its other three.
 local CELLS = 0x08C3C70C
 -- 1 on the floor (camp menu open or not), 0 in a battle, whose leader matrix is the battle's.
 local ON_FLOOR = 0x08C3DD9C
+-- The floor's Shadows: records SHADOW apart, each pointing at itself at +0x150, with its think task at +0x154 and
+-- its mover task at +0x158 (the tasks' data at +0x38), and where it was placed at +0x140 (x, z at +0x148). Where
+-- it is now is 0x470 before its mover's data, which is true of the first four of 2F's five; the fifth's object
+-- lies elsewhere, and for a Shadow like that the map uses where it was placed.
+local SHADOWS, SHADOW, SHADOW_SLOTS = 0x08E6B6D8, 0x740, 16
+local SHADOW_COLOUR = "#E8413A"
 -- The party's leader on the floor: a matrix whose +0x30 and +0x38 are the way they face (x, z) and +0x40 and
 -- +0x48 where they are (x, z), 800 a cell, cell c centred on c * 800. x is east, z south, as the game's map has them.
 local LEADER = 0x08E79F70
@@ -102,13 +109,9 @@ local function map(publish, female)
     for i = 0, 255 do
         if grid:byte(i + 1) == 1 then
             seen[i] = true
-            local room = cells:byte(i * 16 + 3)
-            if cells:byte(i * 16 + 8) == 2 and cells:byte(i * 16 + 9) == 2 then
+            if cells:byte(i * 16 + 2) == 1 and cells:byte(i * 16 + 8) == 2 and cells:byte(i * 16 + 9) == 2 then
                 for _, d in ipairs({ 1, 16, 17 }) do
-                    local j = i + d
-                    if j < 256 and cells:byte(j * 16 + 3) == room and cells:byte(j * 16 + 8) == 2 then
-                        seen[j] = true
-                    end
+                    if i + d < 256 then seen[i + d] = true end
                 end
             end
         end
@@ -152,6 +155,34 @@ local function leader(publish)
     publish("t_px", MAP_X + (x - 0.5) * CELL)
     publish("t_py", MAP_Y + (z - 0.5) * CELL)
     publish("t_ang", math.deg(math.atan(fz, fx)))
+end
+
+local function onMap(x, z)
+    return x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5
+end
+
+-- The Shadows, as red dots. In a battle they stay where they were.
+local function shadows(publish)
+    if mem.u8(ON_FLOOR) == 0 then return end
+    local dots = {}
+    for k = 0, SHADOW_SLOTS - 1 do
+        local r = SHADOWS + k * SHADOW
+        if mem.u32(r + 0x150) == r then
+            local x, z
+            local mover = mem.u32(r + 0x158)
+            local data = ram(mover) and mem.u32(mover + 0x38) or 0
+            if ram(data) then
+                x, z = f32(data - 0x470) / CELL_UNITS, f32(data - 0x468) / CELL_UNITS
+            end
+            if not (x and onMap(x, z)) then
+                x, z = f32(r + 0x140) / CELL_UNITS, f32(r + 0x148) / CELL_UNITS
+            end
+            if onMap(x, z) then
+                dots[#dots + 1] = { kind = "circle", at = { MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL }, r = 11, fill = SHADOW_COLOUR, color = "#5A0F0C", width = 3 }
+            end
+        end
+    end
+    publish("t_shadows", json.encode(dots))
 end
 
 local function persona(p)
@@ -240,6 +271,7 @@ function M.update(publish, f)
     publish("female", female and 1 or 0)
     header(publish)
     map(publish, female)
+    shadows(publish)
     leader(publish)
     members = party()
     publish("t_n", #members)
