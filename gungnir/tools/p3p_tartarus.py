@@ -10,6 +10,7 @@
 - aff_<k>.png: the nine affinities' icons in the order the Persona screen shows them (Sl St Pi Fi Ic El Wi Li Da),
   and mark_<Wk|Str|Nul|Rpl|Dr>.png the marks under them, from the camp menu's sprite (data/init_free.bin, its
   init/camp.bin, c_main_01.spr).
+- map_<chest|teleporter|stairs>.png: the minimap's markers for them (data/init_free.bin, smap/i_mini_map01.spr).
 
 Needs Pillow. The bundles are archives of named entries: a 32-byte name, its size at +32, its data at +44; a
 sprite's pictures are TMX0 files (gungnir/tools/p3p_home.py reads them).
@@ -42,6 +43,10 @@ ICONS = [0, 1, 2, 3, 4, 5, 6, 8, 9]
 # Its second: the marks.
 MARKS = {"Dr": (76, 76, 93, 85), "Rpl": (98, 75, 113, 87), "Wk": (55, 93, 71, 103), "Str": (77, 93, 92, 103),
          "Nul": (98, 93, 113, 103)}
+# The minimap's markers (data/init_free.bin, smap/i_mini_map01.spr, its second picture), told apart on 2F's
+# minimap: the glint sits on the chest, the ring on the teleporter. The stairs' glyph is also on smap8.tmx.
+MINIMAP = {"chest": (3, 17, 11, 26), "teleporter": (50, 19, 58, 27), "stairs": (33, 3, 45, 15)}
+MINIMAP_SCALE = 3
 
 
 def bundle(data):
@@ -142,7 +147,11 @@ def main(dst, cpk):
             pic = card_head(H.tmx(H.cpk_read(cpk, e)), pid)
             if pic:
                 pic.save(os.path.join(dst, "pc_%d.png" % pid))
-    camp = bundle(pac(H.cpk_read(cpk, idx["data/init_free.bin"]))["init/camp.bin"])
+    free = pac(H.cpk_read(cpk, idx["data/init_free.bin"]))
+    markers = pictures(free["smap/i_mini_map01.spr"])[1]
+    for name, box in MINIMAP.items():
+        scaled(markers.crop(box), MINIMAP_SCALE).save(os.path.join(dst, "map_%s.png" % name))
+    camp = bundle(free["init/camp.bin"])
     icons, marks = pictures(camp["c_main_01.spr"])[:2]
     for k, i in enumerate(ICONS):
         icon = icons.crop((1 + 17 * i, 223, 17 + 17 * i, 239))

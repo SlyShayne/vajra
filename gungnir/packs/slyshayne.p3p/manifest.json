@@ -31,7 +31,7 @@
     "sl_card6": { "state": 1 }, "sl_name_s6": { "state": 1 },
     "home_on": { "state": 0 }, "home_op": { "state": 0 }, "home_view": { "state": 0 }, "female": { "state": 0 },
     "tt_on": { "state": 0 }, "tt_op": { "state": 0 }, "t_block": { "state": "" }, "t_floor": { "state": "" }, "t_floor_x": { "state": 300 },
-    "t_map": { "state": "[]" }, "t_shadows": { "state": "[]" }, "t_chests": { "state": "[]" }, "t_here": { "state": 0 }, "t_px": { "state": 0 }, "t_py": { "state": 0 }, "t_ang": { "state": 0 },
+    "t_map": { "state": "[]" }, "t_shadows": { "state": "[]" }, "t_marks": { "state": "[]" }, "t_here": { "state": 0 }, "t_px": { "state": 0 }, "t_py": { "state": 0 }, "t_ang": { "state": 0 },
     "t_n": { "state": 0 }, "t_sel": { "state": -1 }, "t_d_pid": { "state": 1 }, "t_d_pname_s": { "state": 1 }, "t_d_tac_on": { "state": 0 },
     "t_face0": { "state": 1 }, "t_face1": { "state": 2 }, "t_face2": { "state": 2 }, "t_face3": { "state": 2 },
     "t_pid0": { "state": 1 }, "t_pid1": { "state": 1 }, "t_pid2": { "state": 1 }, "t_pid3": { "state": 1 },
@@ -418,8 +418,8 @@
             { "type": "group", "rect": [24, 112, 696, 944], "children": [
               { "type": "rect", "rect": [0, 0, 696, 944], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
               { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_map" },
+              { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_marks" },
               { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_shadows" },
-              { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_chests" },
               { "type": "group", "rect": ["t_px - 24", "t_py - 24", 48, 48], "rotate": "t_ang", "origin": [0.5, 0.5], "visible": "t_here", "children": [
                 { "type": "shape", "rect": [0, 0, 48, 48], "antialias": true, "shapes": [
                   { "kind": "polygon", "points": [[46, 24], [6, 6], [16, 24], [6, 42]], "fill": "#F5B630" },

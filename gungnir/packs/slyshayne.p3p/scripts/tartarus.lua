@@ -29,10 +29,15 @@ local SHADOWS, SHADOW, SHADOW_SLOTS = 0x08E6B6D8, 0x740, 16
 -- it showed them 1.4 to 2.37 cells off and never 2.62 or more, so 2000 units.
 local RADAR = 2.5
 local DOT, GLOW_SIZE, GLOW_FRAMES, FIZZLE_FRAMES = 28, 64, 50, 24
--- The floor's objects: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +0xC its type (0x4001 a
--- chest; 0x4006 and 0x4007 something standing mid-room, likely the stairs), x at +0x14C and z at +0x154.
+-- The floor's objects: records OBJECT apart, +0 1 while it's there, +4 1 once opened, +8 what it does (STAIRS the
+-- stairs up, on 2F and 3F; a chest's is cleared as it's opened), x at +0x14C and z at +0x154. +0xC is its model.
 local OBJECTS, OBJECT, OBJECT_SLOTS = 0x08E77294, 0x164, 16
-local CHEST_TYPES = { [0x4001] = true, [0x4002] = true }
+local STAIRS = 0x2BFC
+-- A teleporter is a record of the same shape on its own, with 5, 1 and its model 0x4400 at +4: 2F has one, ahead
+-- of the Shadows, and 3F none. Where it lies may move, so it's looked for in TELEPORTER_AREA once a floor.
+local TELEPORTER_AREA, TELEPORTER_KEY = 0x08E60000, "\5\0\0\0\1\0\0\0\0\68\0\0"
+-- The minimap's markers, drawn as the game draws them (3x their pixels, as the art is).
+local MARKS = { chest = { 24, 27 }, teleporter = { 24, 24 }, stairs = { 36, 36 } }
 -- The party's leader on the floor: a matrix whose +0x30 and +0x38 are the way they face (x, z) and +0x40 and
 -- +0x48 where they are (x, z), 800 a cell, cell c centred on c * 800. x is east, z south, as the game's map has them.
 local LEADER = 0x08E79F70
@@ -245,24 +250,53 @@ local function shadows(publish)
     publish("t_shadows", json.encode(glows))
 end
 
--- The chests not yet opened, as small gold boxes.
-local function chests(publish)
-    if mem.u8(ON_FLOOR) == 0 then return end
-    local boxes = {}
-    for k = 0, OBJECT_SLOTS - 1 do
-        local r = OBJECTS + k * OBJECT
-        if mem.u32(r) == 1 and mem.u32(r + 4) == 0 and CHEST_TYPES[mem.u32(r + 0xC)] then
+-- The floor's teleporter record, if it has one (false: looked and there's none), and when it was looked for.
+local teleporter, teleporterFloor, teleporterAt = nil, nil, -math.huge
+
+local function findTeleporter()
+    local area = mem.read(TELEPORTER_AREA, OBJECTS - TELEPORTER_AREA)
+    local from = 1
+    while true do
+        local i = string.find(area, TELEPORTER_KEY, from, true)
+        if not i then return false end
+        local r = TELEPORTER_AREA + i - 1 - 4
+        if (r & 3) == 0 then
             local x, z = f32(r + 0x14C) / CELL_UNITS, f32(r + 0x154) / CELL_UNITS
-            if onMap(x, z) then
-                local cx, cy = MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL
-                boxes[#boxes + 1] = { kind = "rect", at = { cx - 13, cy - 10 }, size = { 26, 20 }, radius = 3,
-                    fill = "#F5B630", color = "#5A3A08", width = 3 }
-                boxes[#boxes + 1] = { kind = "line", points = { { cx - 12, cy - 2 }, { cx + 12, cy - 2 } },
-                    color = "#5A3A08", width = 3 }
-            end
+            if x > 0.5 and x < 15.5 and z > 0.5 and z < 15.5 then return r end
+        end
+        from = i + 1
+    end
+end
+
+-- The chests not yet opened, the stairs and the teleporter, in the cells seen, with the minimap's markers.
+local function marks(publish)
+    if mem.u8(ON_FLOOR) == 0 then return end
+    local out = {}
+    local function mark(name, r)
+        local x, z = f32(r + 0x14C) / CELL_UNITS, f32(r + 0x154) / CELL_UNITS
+        if onMap(x, z) then
+            local w, h = MARKS[name][1], MARKS[name][2]
+            local cx, cy = MAP_X + (x - 0.5) * CELL, MAP_Y + (z - 0.5) * CELL
+            out[#out + 1] = { kind = "image", src = "assets/game/map_" .. name .. ".png", at = { cx - w / 2, cy - h / 2 },
+                size = { w, h } }
         end
     end
-    publish("t_chests", json.encode(boxes))
+    -- A floor without one is looked at again now and then, in case its objects weren't made yet.
+    local fl = floorNumber()
+    if fl ~= teleporterFloor or (teleporter == false and frame - teleporterAt > 120) then
+        teleporter, teleporterFloor, teleporterAt = findTeleporter(), fl, frame
+    end
+    if teleporter and mem.u32(teleporter + 0xC) == 0x4400 then mark("teleporter", teleporter) end
+    for k = 0, OBJECT_SLOTS - 1 do
+        local r = OBJECTS + k * OBJECT
+        local what = mem.u32(r + 8)
+        if mem.u32(r) == 1 and what == STAIRS then
+            mark("stairs", r)
+        elseif mem.u32(r) == 1 and mem.u32(r + 4) == 0 and what ~= 0 then
+            mark("chest", r)
+        end
+    end
+    publish("t_marks", json.encode(out))
 end
 
 local function persona(p)
@@ -354,7 +388,7 @@ function M.update(publish, f)
     publish("female", female and 1 or 0)
     header(publish)
     map(publish, female)
-    chests(publish)
+    marks(publish)
     shadows(publish)
     leader(publish)
     members = party()
@@ -383,6 +417,7 @@ end
 function M.reset()
     lastGrid, nextAt = nil, 0
     shownAt, lostAt, lastAt = {}, {}, {}
+    teleporter, teleporterFloor = nil, nil
 end
 
 function tap_member(i)
