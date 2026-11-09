@@ -281,6 +281,10 @@ local home = pack.require("scripts/home")
 local HOME_FADE = 30
 local homeSince = nil
 
+-- The Tartarus screen, on its floors (scripts/tartarus.lua), fading in as the home screen does.
+local tartarus = pack.require("scripts/tartarus")
+local tartarusSince = nil
+
 -- Choices in conversations (Yes/No and the like): this screen draws the box, the game's doesn't. Each
 -- message window is in a list (WIN_LIST + 0xC: the first node; a node's +0x4 the next, +0xC its window).
 -- A window's first word is its state: bits 0xC00 are 0x800 while it's asking, and its +0x40 then holds
@@ -490,6 +494,15 @@ function update(info)
     end
     publish("home_on", homeOn and 1 or 0)
     publish("home_op", homeSince and ramp(frame - homeSince, { 0, HOME_FADE }) or 0)
+    local tartarusOn = s == "idle" and screen ~= "newgame" and not keyboardUp and not clockUp and tartarus.active()
+    if tartarusOn then
+        tartarusSince = tartarusSince or frame
+        tartarus.update(publish, frame)
+    else
+        tartarusSince = nil
+    end
+    publish("tt_on", tartarusOn and 1 or 0)
+    publish("tt_op", tartarusSince and ramp(frame - tartarusSince, { 0, HOME_FADE }) or 0)
     -- Between the title going and the select's object coming (about 8 frames), stay black.
     if s == "idle" and screen == "newgame" and frame - blackStart < 120 then s = "newgame" end
     if s == "newgame" and screen ~= "newgame" then blackStart = frame end
@@ -636,4 +649,5 @@ end
 function on_state_loaded()
     flagWas = nil
     clockDue = nil
+    tartarus.reset()
 end

@@ -1,0 +1,269 @@
+-- The Tartarus screen: on a floor of Tartarus, the block and floor, the floor's map as far as it's been walked
+-- (with the party's arrow), and the party down the right. Tapping a member opens their panel over the map: their
+-- Persona with its affinities, stats and skills, and their tactics, which can be changed from here. Read from
+-- the game's memory (gungnir/notes/p3p-ULUS10512-memory.md); its text from the game's own tables.
+local M = {}
+local home = pack.require("scripts/home")
+
+-- The floor: [[FLOOR_PTR] + 0x38] + 4 is its number (0 outside Tartarus, 1 the entrance), and its name, as the
+-- game writes it at the top of the screen ("Thebel 2F"), is 26 bytes apart from FLOOR_NAMES (0x0882AC64).
+local FLOOR_PTR, FLOOR_NAMES = 0x08E7DC5C, 0x08BBA9EC
+-- The map: 16x16 cells, a byte each (1 walked), by y * 16 + x (set at 0x088CC164).
+local EXPLORED = 0x08C3DC9C
+-- The party's leader on the floor: a matrix whose +0x30 and +0x38 are the way they face (x, z) and +0x40 and
+-- +0x48 where they are (x, z), 800 a cell, cell c centred on c * 800. x is east, z south, as the game's map has them.
+local LEADER = 0x08E79F70
+local CELL_UNITS = 800
+-- The party: the members after the protagonist, by character number (0 an empty slot); each one's record
+-- (0x118 bytes from character 2): HP +8, SP +0xA, tactics +0x10, condition +0x48, Persona +0x88 (the stock's
+-- layout: +2 id, +4 level, +8 EXP, +0xC the 8 skills, +0x1C St Ma En Ag Lu). Their level is their Persona's.
+local SLOTS, SLOT_COUNT = 0x08E6875C, 3
+local RECORDS, RECORD = 0x08E68BB8, 0x118
+local TACTIC = 0x10
+local TACTICS = { [0] = "Act Freely", "Full Assault", "Conserve SP", "Heal/Support", "Direct Commands" }
+local NAMES = { [2] = "Yukari", [3] = "Aigis", [4] = "Mitsuru", [5] = "Junpei", [6] = "Fuuka", [7] = "Akihiko",
+    [8] = "Ken", [9] = "Shinjiro", [10] = "Koromaru" }
+-- Skill names, 19 bytes apart by id. Affinities: 17 u16 a Persona (34 bytes) in the table at [AFFINITIES],
+-- elements Sl St Pi Fi Ic El Wi, Almighty, Li Da, ... (read at 0x08810E58). The high byte holds the flags:
+-- weak 0x08 and strong 0x10 (Orpheus and Apsaras against the game's Persona screen); null, repel and drain are
+-- the decoder's other flags (0x08A305F4 masks 0x27), taken as 0x01, 0x02 and 0x04, which no Persona seen so far
+-- has had to check them.
+local SKILL_NAMES = 0x08C4FDF0
+local AFFINITIES = 0x08C40CD8
+local SHOWN_ELEMENTS = { 0, 1, 2, 3, 4, 5, 6, 8, 9 }
+
+-- The map panel's cells (the floor's 14x14 inside its wall), in the panel's own pixels.
+local MAP_W, MAP_H, CELL = 696, 944, 46
+local MAP_X, MAP_Y = (MAP_W - 14 * CELL) / 2, (MAP_H - 14 * CELL) / 2
+local COLOURS = {
+    [0] = { cell = "#8EC4FA" },
+    [1] = { cell = "#FBC2D7" },
+}
+
+local okMetrics, METRICS = pcall(pack.require, "assets/game/font_home_metrics")
+if not okMetrics then METRICS = nil end
+
+local frame = 0
+local sel = nil         -- the member whose panel is open (0 the protagonist), or none
+local members = {}
+local lastGrid, lastFemale = nil, nil
+
+local function ram(a)
+    return a >= 0x08800000 and a < 0x0A000000
+end
+
+local function f32(a)
+    return (string.unpack("<f", mem.read(a, 4)))
+end
+
+local function floorNumber()
+    local p = mem.u32(FLOOR_PTR)
+    if not ram(p) then return 0 end
+    local q = mem.u32(p + 0x38)
+    if not ram(q) then return 0 end
+    return mem.u32(q + 4)
+end
+
+local function textWidth(text, size)
+    if not METRICS then return #text * size * 0.4 end
+    local w = 0
+    for k = 1, #text do w = w + (METRICS[text:byte(k)] or 20) end
+    return w * size / 52
+end
+
+-- True on a floor of Tartarus above the entrance.
+function M.active()
+    local n = floorNumber()
+    return n >= 2 and n < 300
+end
+
+local function header(publish)
+    local n = floorNumber()
+    local name = home.cstring(FLOOR_NAMES + 26 * n, 26)
+    local block, floor = name:match("^(.-)%s+(%S+)$")
+    block = (block or name):upper()
+    publish("t_block", block)
+    publish("t_floor", floor or "")
+    publish("t_floor_x", 28 + math.floor(textWidth(block, 104) * 1.25) + 24)
+end
+
+-- The walked cells as one filled path, and their outline: the edges a walked cell shares with one that isn't.
+local function map(publish, female)
+    local grid = mem.read(EXPLORED, 256)
+    if grid == lastGrid and female == lastFemale then return end
+    lastGrid, lastFemale = grid, female
+    local fill, edge = {}, {}
+    local function walked(x, y)
+        return x >= 0 and x < 16 and y >= 0 and y < 16 and grid:byte(y * 16 + x + 1) == 1
+    end
+    for y = 1, 14 do
+        for x = 1, 14 do
+            if walked(x, y) then
+                local px, py = MAP_X + (x - 1) * CELL, MAP_Y + (y - 1) * CELL
+                fill[#fill + 1] = string.format("M%d %dh%dv%dh%dz", px, py, CELL, CELL, -CELL)
+                if not walked(x, y - 1) then edge[#edge + 1] = string.format("M%d %dh%d", px, py, CELL) end
+                if not walked(x, y + 1) then edge[#edge + 1] = string.format("M%d %dh%d", px, py + CELL, CELL) end
+                if not walked(x - 1, y) then edge[#edge + 1] = string.format("M%d %dv%d", px, py, CELL) end
+                if not walked(x + 1, y) then edge[#edge + 1] = string.format("M%d %dv%d", px + CELL, py, CELL) end
+            end
+        end
+    end
+    local colour = COLOURS[female and 1 or 0].cell
+    local shapes = {}
+    if #fill > 0 then
+        shapes[1] = { kind = "path", d = table.concat(fill), fill = colour, opacity = 0.35 }
+        shapes[2] = { kind = "path", d = table.concat(edge), color = colour, width = 3, cap = "square" }
+    end
+    publish("t_map", json.encode(shapes))
+end
+
+local function leader(publish)
+    local m = mem.u32(LEADER)
+    if not ram(m) then
+        publish("t_here", 0)
+        return
+    end
+    local x, z = f32(m + 0x40) / CELL_UNITS, f32(m + 0x48) / CELL_UNITS
+    local fx, fz = f32(m + 0x30), f32(m + 0x38)
+    publish("t_here", 1)
+    publish("t_px", MAP_X + (x - 0.5) * CELL)
+    publish("t_py", MAP_Y + (z - 0.5) * CELL)
+    publish("t_ang", math.deg(math.atan(fz, fx)))
+end
+
+local function persona(p)
+    local id = mem.u16(p + 2)
+    local skills = {}
+    for k = 0, 7 do skills[k] = mem.u16(p + 0xC + 2 * k) end
+    local stats = {}
+    for k = 0, 4 do stats[k] = mem.u8(p + 0x1C + k) end
+    return { id = id, lv = mem.u16(p + 4), exp = mem.u32(p + 8), skills = skills, stats = stats }
+end
+
+-- The protagonist and the members with them: name, level, HP and SP with their maxima, condition, Persona and
+-- (for the others) tactics.
+local function party()
+    local out = {}
+    local hero = home.HERO
+    local slot = math.min(mem.u16(home.EQUIPPED), 11)
+    local hp = persona(home.STOCK + home.PERSONA * slot)
+    out[1] = { ch = 1, name = home.gameName(home.FIRST_NAME), lv = mem.u16(hero + 6), hp = mem.u16(hero + 8),
+        sp = mem.u16(hero + 0xA), cond = mem.u16(hero + 0x48), p = hp }
+    for k = 0, SLOT_COUNT - 1 do
+        local ch = mem.u16(SLOTS + 2 * k)
+        if ch >= 2 and ch <= 10 then
+            local rec = RECORDS + RECORD * (ch - 2)
+            local p = persona(rec + 0x88)
+            out[#out + 1] = { ch = ch, name = NAMES[ch], lv = p.lv, hp = mem.u16(rec + 8), sp = mem.u16(rec + 0xA),
+                cond = mem.u16(rec + 0x48), p = p, rec = rec, tactic = mem.u8(rec + TACTIC) }
+        end
+    end
+    return out
+end
+
+local function affinity(id, element)
+    local t = mem.u32(AFFINITIES)
+    if not ram(t) then return "" end
+    local flags = mem.u16(t + 34 * id + 2 * element) >> 8
+    if flags & 0x08 ~= 0 then return "Wk" end
+    if flags & 0x04 ~= 0 then return "Dr" end
+    if flags & 0x02 ~= 0 then return "Rpl" end
+    if flags & 0x01 ~= 0 then return "Nul" end
+    if flags & 0x10 ~= 0 then return "Str" end
+    return ""
+end
+
+local function details(publish, m)
+    local p = m.p
+    publish("t_d_name", m.name)
+    publish("t_d_lv", m.lv)
+    local pname = home.cstring(home.PERSONA_NAMES + 17 * p.id, 17)
+    publish("t_d_pid", p.id)
+    publish("t_d_pname", pname)
+    publish("t_d_pname_s", home.fitScale(pname, 104, 300))
+    publish("t_d_plv", p.lv)
+    publish("t_d_arc", home.ARCANA[mem.u8(home.PERSONA_ARCANA + 14 * p.id)] or "")
+    for k, e in ipairs(SHOWN_ELEMENTS) do
+        publish("t_d_a" .. (k - 1), affinity(p.id, e))
+    end
+    for k = 0, 4 do
+        publish("t_d_s" .. k, p.stats[k])
+        publish("t_d_sf" .. k, math.min(1, p.stats[k] / 99))
+    end
+    -- The protagonist's Persona gains EXP as Personas do; the others' with their level, as he does.
+    local need
+    if m.ch == 1 then
+        need = (p.id < 0xC0 or p.id > 0xDF) and p.lv < 99 and home.personaExp(p.id, p.lv + 1)
+    else
+        need = p.lv < 99 and mem.u32(home.LEVEL_EXP + 4 * (p.lv + 1))
+    end
+    publish("t_d_next", need and math.max(0, need - p.exp) or 0)
+    for k = 0, 7 do
+        local s = p.skills[k]
+        publish("t_d_sk" .. k, (s > 0 and s < 0x200) and home.cstring(SKILL_NAMES + 19 * s, 19) or "")
+    end
+    publish("t_d_tac_on", m.tactic and 1 or 0)
+    publish("t_d_tac", m.tactic and (TACTICS[m.tactic] or "") or "")
+end
+
+local EVERY = 4
+local nextAt = 0
+
+function M.update(publish, f)
+    frame = f
+    if frame < nextAt then return end
+    nextAt = frame + EVERY
+    local female = (mem.u32(home.FEMALE_FLAGS) >> 7) & 1 == 1
+    publish("female", female and 1 or 0)
+    header(publish)
+    map(publish, female)
+    leader(publish)
+    members = party()
+    publish("t_n", #members)
+    for i = 0, 3 do
+        local m = members[i + 1]
+        if m then
+            local base = home.BASE_HP_SP + 4 * (11 * m.lv + m.ch)
+            local maxHp, maxSp = mem.u16(base), mem.u16(base + 2)
+            local cond = home.MOODS[m.cond] and m.cond or 0
+            publish("t_face" .. i, (m.ch == 1 and female) and 99 or m.ch)
+            publish("t_hp" .. i, m.hp)
+            publish("t_sp" .. i, m.sp)
+            publish("t_hpf" .. i, maxHp > 0 and math.min(1, m.hp / maxHp) or 0)
+            publish("t_spf" .. i, maxSp > 0 and math.min(1, m.sp / maxSp) or 0)
+            publish("t_cond" .. i, cond)
+            publish("t_mood" .. i, home.MOODS[cond])
+            publish("t_pid" .. i, m.p.id)
+        end
+    end
+    if sel and not members[sel + 1] then sel = nil end
+    publish("t_sel", sel or -1)
+    if sel then details(publish, members[sel + 1]) end
+end
+
+function M.reset()
+    lastGrid, nextAt = nil, 0
+end
+
+function tap_member(i)
+    i = tonumber(i)
+    if not members[i + 1] then return false end
+    sel = (sel ~= i) and i or nil
+    nextAt = 0
+end
+
+function tap_member_close()
+    sel = nil
+    nextAt = 0
+end
+
+-- Steps the open member's tactics through the five the game offers in battle, writing them where it keeps them.
+function tap_tactic(step)
+    local m = sel and members[sel + 1]
+    if not m or not m.tactic then return false end
+    local t = ((m.tactic + tonumber(step)) % 5 + 5) % 5
+    mem.write8(m.rec + TACTIC, t)
+    nextAt = 0
+end
+
+return M

@@ -236,6 +236,27 @@ Social stat ranks (`0x0880D184`): the first rank whose cumulative steps the poin
 steps (from loaded data, `[0x08D40ECC] + 8`): Academics 20, 35, 45, 55, 75; Charm 15, 15, 15, 25, 30; Courage 15, 15,
 15, 15, 20. The rank names are strings at `0x08BA1C9C`.. (Timid .. Badass, Plain .. Charismatic, Slacker .. Genius).
 
+## Tartarus
+
+Found on Thebel 2F (US 1.00), from a savestate and RAM dumps taken as the party walked, against the game's
+minimap, Persona screen and battle Tactics menu.
+
+| Address | What |
+|---|---|
+| `[[0x08E7DC5C] + 0x38] + 4` | The floor (u32): 2 on Thebel 2F, also in battle. The pointer is 0 outside Tartarus (town, the lobby) |
+| `0x08BBA9EC + 26 * floor` | The floor's name as the game shows it: "1F, Entrance", "Thebel 2F" .. "Adamah 263F" (`0x0882AC64`) |
+| `0x08C3DC9C + y * 16 + x` | The map: 16x16 cells, 1 once walked or seen (set at `0x088CC164` with a0 value, a1 x, a2 y). The minimap draws these cells as squares |
+| `0x08C3C70C + (y * 16 + x) * 16` | The floor's cells, 16 bytes: +0 1 floor, 2 wall beside it, 0 nothing; +2 a room number for the 2x2 rooms. The outer ring is wall |
+| `[0x08E79F70]` | The leader on the floor: a matrix, +0x30 and +0x38 the way they face (x, z), +0x40 and +0x48 where they are (x, z). 800 units a cell, cell c centred on c * 800; x is east and z south on the minimap. `[0x08E79F20 + 0x54]` is the leader's entity, whose `[+0x220] + 0x38` struct holds the cell as u32s at +0x3C, +0x40 |
+| `0x08E6875C` | The party after the protagonist: u16 character numbers, 3 slots (0 empty); slot 4 the navigator (Mitsuru, 6 later) |
+| record `+0x10` | Tactics (byte): 0 Act Freely, 1 Full Assault, 2 Conserve SP, 3 Heal/Support, 4 Direct Commands (the names from `0x08BA62D8`). Writing it changes what the battle menu shows and uses |
+| record `+0x88` | The member's Persona, the stock's layout. Their level and EXP are its (the record's +6 and +0x44 stay 0); NEXT EXP is `0x08BBA248 + 4 * (level + 1)` less its EXP |
+| `0x08C4FDF0 + 19 * id` | Skill names (Agi 1, Bash 112, Cleave 121, Dia 192) |
+| `[0x08C40CD8] + 34 * id + 2 * e` | A Persona's affinities (`0x08810E58`), u16: elements Sl St Pi Fi Ic El Wi, Almighty, Li Da, then 7 more. Low byte 20 is normal damage (it's x5 in percent, `0x08A305F4`); in the high byte 0x08 is weak and 0x10 strong (Orpheus: Wk El, Da; Apsaras: Wk Sl, Str Ic, as the Persona screen shows). The decoder's other flags are 0x27; null, repel and drain are taken as 0x01, 0x02, 0x04, unchecked |
+
+The party's HP and SP in their records are the field's: in battle the battle keeps its own (Yukari showed 57 there,
+71 in her record).
+
 ## Draw lists (not state)
 
 `0x08D60000`–`0x08D80000` and its double buffer `0x08DB0000`–`0x08DD0000` hold the game's per-frame

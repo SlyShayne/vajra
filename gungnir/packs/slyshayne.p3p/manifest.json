@@ -30,6 +30,17 @@
     "sl_card5": { "state": 1 }, "sl_name_s5": { "state": 1 },
     "sl_card6": { "state": 1 }, "sl_name_s6": { "state": 1 },
     "home_on": { "state": 0 }, "home_op": { "state": 0 }, "home_view": { "state": 0 }, "female": { "state": 0 },
+    "tt_on": { "state": 0 }, "tt_op": { "state": 0 }, "t_block": { "state": "" }, "t_floor": { "state": "" }, "t_floor_x": { "state": 300 },
+    "t_map": { "state": "[]" }, "t_here": { "state": 0 }, "t_px": { "state": 0 }, "t_py": { "state": 0 }, "t_ang": { "state": 0 },
+    "t_n": { "state": 0 }, "t_sel": { "state": -1 }, "t_d_pid": { "state": 1 }, "t_d_pname_s": { "state": 1 }, "t_d_tac_on": { "state": 0 },
+    "t_face0": { "state": 1 }, "t_face1": { "state": 2 }, "t_face2": { "state": 2 }, "t_face3": { "state": 2 },
+    "t_pid0": { "state": 1 }, "t_pid1": { "state": 1 }, "t_pid2": { "state": 1 }, "t_pid3": { "state": 1 },
+    "t_cond0": { "state": 0 }, "t_cond1": { "state": 0 }, "t_cond2": { "state": 0 }, "t_cond3": { "state": 0 },
+    "t_hpf0": { "state": 0 }, "t_hpf1": { "state": 0 }, "t_hpf2": { "state": 0 }, "t_hpf3": { "state": 0 },
+    "t_spf0": { "state": 0 }, "t_spf1": { "state": 0 }, "t_spf2": { "state": 0 }, "t_spf3": { "state": 0 },
+    "t_d_sf0": { "state": 0 }, "t_d_sf1": { "state": 0 }, "t_d_sf2": { "state": 0 }, "t_d_sf3": { "state": 0 }, "t_d_sf4": { "state": 0 },
+    "t_d_a0": { "state": "" }, "t_d_a1": { "state": "" }, "t_d_a2": { "state": "" }, "t_d_a3": { "state": "" }, "t_d_a4": { "state": "" },
+    "t_d_a5": { "state": "" }, "t_d_a6": { "state": "" }, "t_d_a7": { "state": "" }, "t_d_a8": { "state": "" },
     "h_name": { "state": "" }, "h_lv": { "state": 1 }, "h_hp": { "state": 0 }, "h_sp": { "state": 0 }, "h_maxhp": { "state": 0 },
     "h_maxsp": { "state": 0 }, "h_hpf": { "state": 0 }, "h_spf": { "state": 0 }, "h_mood": { "state": "" },
     "h_funds": { "state": "0" }, "p_name": { "state": "" }, "p_lv": { "state": 1 }, "p_arc": { "state": "" },
@@ -388,6 +399,95 @@
                 { "type": "label", "rect": [216, 64, 360, 30], "text": "{sl_s_arc}", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
                 { "type": "rect", "repeat": "10", "repeat_var": "p", "rect": ["216 + 35 * {p}", 116, 30, 10], "bg": "sl_s_rank > {p} ? '#F5B630' : ({g} ? '#A8274F' : '#1F5C9E')" },
                 { "type": "label", "rect": [216, 140, 360, 30], "text": "Rank {sl_s_rank}", "font": "assets/game/font_home_ink{g}.json", "size": 52 },
+              ] },
+            ] },
+          ] },
+        ] },
+        // ---- Tartarus (scripts/tartarus.lua), on its floors: the block and floor; left, the floor's map as far as
+        // it's been walked, the party's arrow on it; right, the party, their faces (the battle panel's) and the
+        // Persona each has, HP and SP, and their mood, Tired or Sick marked. Tapping a member opens their panel
+        // over the map, as the game's Persona screen has it, with their tactics to change. Art from
+        // gungnir/tools/p3p_tartarus.py.
+        { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "tt_on", "opacity": "tt_op", "children": [
+          { "type": "group", "repeat": "2", "repeat_var": "g", "rect": [0, 0, 1240, 1080], "visible": "female == {g}", "children": [
+            { "type": "rect", "rect": [0, 0, 1240, 1080], "bg": "{g} ? '#F7A3C4' : '#2E8FF0'" },
+            { "type": "rect", "rect": [0, 0, 1240, 88], "bg": "{g} ? '#7A1033' : '#00305A'" },
+            { "type": "label", "rect": [28, 10, 1000, 70], "text": "{t_block}", "font": "assets/game/font_home_gold.json", "size": 104, "scale_x": 1.25, "origin": [0, 0.5] },
+            { "type": "label", "rect": ["t_floor_x", 30, 200, 30], "text": "{t_floor}", "font": "assets/game/font_home_white.json", "size": 52 },
+            // The map.
+            { "type": "group", "rect": [24, 112, 696, 944], "children": [
+              { "type": "rect", "rect": [0, 0, 696, 944], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
+              { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_map" },
+              { "type": "group", "rect": ["t_px - 24", "t_py - 24", 48, 48], "rotate": "t_ang", "origin": [0.5, 0.5], "visible": "t_here", "children": [
+                { "type": "shape", "rect": [0, 0, 48, 48], "antialias": true, "shapes": [
+                  { "kind": "polygon", "points": [[46, 24], [6, 6], [16, 24], [6, 42]], "fill": "#F5B630" },
+                ] },
+              ] },
+            ] },
+            // The party.
+            { "type": "group", "repeat": "4", "repeat_var": "i", "rect": [744, "112 + 244 * {i}", 472, 212], "visible": "{i} < t_n", "children": [
+              { "type": "rect", "rect": [0, 0, 472, 212], "bg": "{g} ? '#FFD3E2' : '#73B5F7'", "radius": 12 },
+              { "type": "rect", "rect": [0, 0, 472, 212], "bg": "#55F5B630", "radius": 12, "visible": "t_cond{i} == 3 || t_cond{i} == 5" },
+              { "type": "image", "rect": [300, 0, 172, 128], "src": "assets/game/ps_{t_pid{i}}.png" },
+              { "type": "rect", "rect": [40, 40, 132, 132], "rotate": "45", "origin": [0.5, 0.5], "bg": "{g} ? '#7A1033' : '#00305A'" },
+              { "type": "image", "rect": [30, 30, 152, 152], "src": "assets/game/face_{t_face{i}}.png" },
+              { "type": "image", "rect": [196, 10, 66, 63], "src": "assets/game/mood_{t_cond{i}}.png" },
+              { "type": "rect", "rect": [196, 82, 132, 40], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 6, "visible": "t_cond{i} == 3 || t_cond{i} == 5" },
+              { "type": "label", "rect": [196, 86, 132, 30], "text": "{t_mood{i}}", "font": "assets/game/font_home_gold.json", "size": 52, "text_align": "center", "visible": "t_cond{i} == 3 || t_cond{i} == 5" },
+              { "type": "rect", "rect": [204, 146, 150, 14], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 7 },
+              { "type": "rect", "rect": [204, 146, "150 * t_hpf{i}", 14], "bg": "#F2A23C", "radius": 7 },
+              { "type": "rect", "rect": [204, 180, 150, 14], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 7 },
+              { "type": "rect", "rect": [204, 180, "150 * t_spf{i}", 14], "bg": "#A77BEA", "radius": 7 },
+              { "type": "label", "rect": [360, 134, 100, 30], "text": "{t_hp{i}}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
+              { "type": "label", "rect": [360, 168, 100, 30], "text": "{t_sp{i}}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
+              { "type": "rect", "rect": [0, 0, 472, 212], "border": 6, "border_color": "#F5B630", "radius": 12, "visible": "t_sel == {i}" },
+              { "type": "rect", "rect": [0, 0, 472, 212], "on_tap": { "call": "tap_member", "args": ["{i}"] } },
+            ] },
+            // A member's panel, over the map: as the game's Persona screen, and their tactics.
+            { "type": "group", "rect": [24, 112, 696, 944], "visible": "t_sel >= 0", "children": [
+              { "type": "rect", "rect": [0, 0, 696, 944], "bg": "{g} ? '#FFD3E2' : '#73B5F7'", "radius": 12, "on_tap": { "call": "tap_member_close" } },
+              { "type": "label", "rect": [24, 22, 420, 30], "text": "{t_d_name}", "font": "assets/game/font_home_ink{g}.json", "size": 52 },
+              { "type": "label", "rect": [452, 22, 220, 30], "text": "Lv {t_d_lv}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
+              { "type": "rect", "rect": [24, 76, 648, 132], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 8 },
+              { "type": "image", "rect": [492, 76, 180, 132], "src": "assets/game/ps_{t_d_pid}.png" },
+              { "type": "label", "rect": [44, 102, 50, 30], "text": "LV", "font": "assets/game/font_home_ink{g}.json", "size": 52 },
+              { "type": "label", "rect": [100, 62, 60, 90], "text": "{t_d_plv}", "font": "assets/game/font_home_ink{g}.json", "size": 104 },
+              { "type": "label", "rect": [164, 62, 300, 90], "text": "{t_d_pname}", "font": "assets/game/font_home_ink{g}.json", "size": 104, "scale_x": "t_d_pname_s", "scale_y": "t_d_pname_s", "origin": [0, 0.8] },
+              { "type": "rect", "rect": [40, 146, 440, 6], "bg": "{g} ? '#F07AA4' : '#4FA8F5'" },
+              { "type": "label", "rect": [40, 156, 440, 30], "text": "{t_d_arc}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "center" },
+              // Affinities.
+              { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["24 + 73 * {a}", 228, 64, 96], "children": [
+                { "type": "rect", "rect": [0, 0, 64, 52], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 6 },
+                { "type": "image", "rect": [8, 2, 48, 48], "src": "assets/game/aff_{a}.png", "tint": "{g} ? '#FBC2D7' : '#8EC4FA'" },
+                { "type": "image", "rect": [4, 60, 56, 36], "fill": "contain", "src": "assets/game/mark_{t_d_a{a}}.png",
+                  "tint": "{g} ? '#5C0B24' : '#0B2440'", "visible": "t_d_a{a} != ''" },
+                { "type": "rect", "rect": [20, 74, 24, 6], "bg": "{g} ? '#5C0B24' : '#0B2440'", "visible": "t_d_a{a} == ''" },
+              ] },
+              // Stats.
+              { "type": "group", "repeat": "5", "repeat_var": "s", "rect": [24, "344 + 40 * {s}", 648, 40], "children": [
+                { "type": "label", "rect": [0, 4, 60, 30], "text": "{=({s} == 0) ? 'St' : (({s} == 1) ? 'Ma' : (({s} == 2) ? 'En' : (({s} == 3) ? 'Ag' : 'Lu')))}", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
+                { "type": "label", "rect": [60, 4, 60, 30], "text": "{t_d_s{s}}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
+                { "type": "rect", "rect": [140, 13, 508, 14], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 7 },
+                { "type": "rect", "rect": [140, 13, "max(14, 508 * t_d_sf{s})", 14], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 7 },
+              ] },
+              { "type": "label", "rect": [40, 556, 300, 30], "text": "NEXT EXP", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
+              { "type": "label", "rect": [340, 556, 316, 30], "text": "{t_d_next}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
+              { "type": "rect", "rect": [24, 594, 648, 6], "bg": "{g} ? '#F07AA4' : '#4FA8F5'" },
+              // Skills.
+              { "type": "group", "repeat": "8", "repeat_var": "k", "rect": ["24 + 330 * ({k} % 2)", "616 + 52 * floor({k} / 2)", 318, 46], "children": [
+                { "type": "rect", "rect": [0, 0, 318, 46], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 4 },
+                { "type": "label", "rect": [0, 8, 318, 30], "text": "{t_d_sk{k}}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "center" },
+              ] },
+              // Tactics: the protagonist gives his own orders.
+              { "type": "label", "rect": [24, 850, 180, 30], "text": "TACTICS", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
+              { "type": "label", "rect": [200, 850, 472, 30], "text": "You command them directly", "font": "assets/game/font_home_ink{g}.json", "size": 52, "visible": "!t_d_tac_on" },
+              { "type": "group", "rect": [200, 836, 472, 60], "visible": "t_d_tac_on", "children": [
+                { "type": "rect", "rect": [0, 0, 60, 60], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 8, "on_tap": { "call": "tap_tactic", "args": [-1] } },
+                { "type": "shape", "rect": [0, 0, 60, 60], "antialias": true, "shapes": [ { "kind": "polygon", "points": [[38, 16], [20, 30], [38, 44]], "fill": "#F5B630" } ] },
+                { "type": "rect", "rect": [72, 0, 328, 60], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 8 },
+                { "type": "label", "rect": [72, 14, 328, 30], "text": "{t_d_tac}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "center" },
+                { "type": "rect", "rect": [412, 0, 60, 60], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 8, "on_tap": { "call": "tap_tactic", "args": [1] } },
+                { "type": "shape", "rect": [412, 0, 60, 60], "antialias": true, "shapes": [ { "kind": "polygon", "points": [[22, 16], [40, 30], [22, 44]], "fill": "#F5B630" } ] },
               ] },
             ] },
           ] },

@@ -333,6 +333,14 @@ function M.update(publish, f)
     socialLinks(publish)
 end
 
+-- Shared with the Tartarus screen (scripts/tartarus.lua).
+M.ARCANA, M.MOODS = ARCANA, MOODS
+M.personaExp, M.gameName, M.cstring, M.fitScale = personaExp, gameName, cstring, fitScale
+M.FIRST_NAME, M.HERO, M.FEMALE_FLAGS = FIRST_NAME, HERO, FEMALE_FLAGS
+M.EQUIPPED, M.STOCK, M.PERSONA = EQUIPPED, STOCK, PERSONA
+M.PERSONA_NAMES, M.PERSONA_ARCANA = PERSONA_NAMES, PERSONA_ARCANA
+M.BASE_HP_SP, M.LEVEL_EXP = BASE_HP_SP, LEVEL_EXP
+
 function tap_cal_day(i)
     i = tonumber(i)
     local today = mem.u16(DAY)
