@@ -54,9 +54,10 @@ ICON = 40
 # the light panels and the background, softer labels on them, labels on the navy band, and gold.
 FONTS = {"ink": ("#003A5C", "#6B010A"), "soft": ("#2A6CA8", "#A23A52"), "label": ("#5398DB", "#B45F72"),
          "gold": ("#FFC348", "#FFDE00")}
-# Her background's blue channel over the screen (red and green stay 0xFF, 0x75): 0x96 at the top left, rising
-# to the right and faster downwards, as sampled on her Persona page (1920 wide there).
-HER_BG = (0x96, 0.03 * 1920 / 1240, 0.085)
+# Her background's blue channel over the screen (red and green stay 0xFF, 0x75): a flat 0x9A over the top left,
+# then, past a diagonal from the bottom left to the top right, rising to the right and faster downwards, as
+# sampled on her Persona page (1920 wide there).
+HER_BG = (0x9A, 0.0375 * 1920 / 1240, 0.0875, 72)
 SCREEN = (1240, 1080)
 
 
@@ -77,9 +78,9 @@ def fonts(dst):
 
 def her_background(dst):
     w, h = SCREEN
-    b0, bx, by = HER_BG
+    b0, bx, by, start = HER_BG
     blue = Image.new("L", (w, h))
-    blue.putdata([min(255, round(b0 + bx * x + by * y)) for y in range(h) for x in range(w)])
+    blue.putdata([min(255, b0 + max(0, round(bx * x + by * y - start))) for y in range(h) for x in range(w)])
     Image.merge("RGB", (Image.new("L", (w, h), 0xFF), Image.new("L", (w, h), 0x75), blue)).save(
         os.path.join(dst, "bt_bg_1.png"))
 
