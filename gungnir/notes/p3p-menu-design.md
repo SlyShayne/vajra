@@ -46,8 +46,10 @@ Sprites worth knowing (index in `c_main_01.spr`):
 | Selected slider track | #0E5A8C | #8E1E33 |
 | HP fill / SP fill | #EE9D55 / #6F58D6 | the same |
 
-Her background is salmon pink (#FF759A) over the top left and shades to magenta towards the bottom right: R FF,
-G 75, B = 0x9A + max(0, 0.0375x + 0.0875y − 72), up to FF (x, y in 1920×1080 pixels). Bit 7 of 0x08E68498 picks her palette, and the menu switches live when it's written.
+Both have a layer over the background, the band and the art (not the panels) that adds light towards the bottom
+right: k = max(0, 0.0375x + 0.0875y − 72) / 150 (x, y in 1920×1080 pixels) times #FF0096 for her, and times
+about (49, 23, 560) for him. Hers takes her background from salmon pink (#FF759A) to magenta; his shows on the
+band, as blue, and turns the art lavender. Her Orpheus is a picture of its own, data/camp/persona/pst_0AE.tmx. Bit 7 of 0x08E68498 picks her palette, and the menu switches live when it's written.
 
 Text is navy on light panels and on the background, and white (or light blue for labels) on navy. A selected row
 is a navy bar; in SYSTEM its text turns gold.

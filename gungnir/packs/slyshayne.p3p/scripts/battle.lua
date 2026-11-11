@@ -20,6 +20,8 @@ local ENEMY, ENEMY_SLOTS = 0x3C, 5
 local ENEMY_STATS, ENEMY_STAT, ENEMY_AFFINITIES = 0x08C40CEC, 0x3E, 0x08C40CE8
 local ENEMY_NAMES, ANALYSED = 0x08C52C40, 0x08E688E0
 local PAGES = 3
+-- Her Orpheus's picture: data/camp/persona/pst_0AE.tmx, the one the protagonist select shows.
+local HER_ORPHEUS = 0xAE
 local LETTERS = { "A", "B", "C", "D", "E" }
 
 local page = 0
@@ -153,9 +155,12 @@ function M.update(publish, frame)
     if page == 0 then
         analysis(publish)
     elseif page == 1 then
-        local hero = tartarus.party()[1]
-        tartarus.details(publish, hero)
-        publish("b_art", female and 99 or 1)
+        local pid
+        tartarus.details(function(k, v)
+            if k == "t_d_pid" then pid = v end
+            publish(k, v)
+        end, tartarus.party()[1])
+        publish("b_pf", (female and pid == 1) and HER_ORPHEUS or pid)
     else
         tartarus.header(publish)
         party(publish, female)

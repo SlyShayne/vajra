@@ -14,10 +14,10 @@ sprite, data/init_free.bin's init/camp.bin, c_main_01.spr.
   trimmed and set square with its feet on the bottom edge, so it can stand on the screen's.
 - bt_hero_<1|99>.png: the protagonists' camp pictures (data/init_2.bin and init_2F.bin, camp/bustup/c_chaNNa.tmx),
   as a flat white silhouette (tinted when drawn), trimmed and set square with the head at the top.
-- bt_bg_1.png, bt_band_1.png: her pages' background and band. Her camp menu has a magenta layer over them and the
-  art, strongest towards the bottom right, which adds its light (his has none: flat blue). The pack can't add
-  light, so it's added to them here, and to her copies of the art: pf_<id>_1.png (the Persona), pf_<id>_c1.png
-  (its light copy) and bt_hero_<1|99>_1.png (the silhouette), each for where the manifest draws it.
+- bt_bg_<g>.png, bt_band_<g>.png: the pages' background and band, him 0 and her 1. The camp menu has a layer
+  over them and the art, strongest towards the bottom right, which adds its light. The pack can't add light, so
+  it's added to them here, and to copies of the art: pf_<id>_<g>.png (the Persona), pf_<id>_c<g>.png (its light
+  copy) and bt_hero_<1|99>_<g>.png (the silhouette), each for where the manifest draws it.
 - bt_font_<role><0|1>.png and .json: the pack's body font (font_home_white, from p3p_home.py, which has to have
   run first) in the pages' text colours, him 0 and her 1 (FONTS).
 
@@ -57,19 +57,22 @@ ICON = 40
 # the light panels and the background, softer labels on them, labels on the navy band, and gold.
 FONTS = {"ink": ("#003A5C", "#6B010A"), "soft": ("#2A6CA8", "#A23A52"), "label": ("#5398DB", "#B45F72"),
          "gold": ("#FFC348", "#FFDE00")}
-# Her pages' magenta: a layer over the background, the band and the art (not the panels), adding LIGHT times its
+# The menu's layer over the background, the band and the art (not the panels): it adds LIGHT[g] times its
 # strength, which is 0 over the top left and grows past a diagonal from the bottom left to the top right, to the
-# right and faster downwards: (x * GROW[0] + y * GROW[1] - GROW[2]) / LIGHT[2], x and y in the screen's pixels.
-# Sampled on her Persona page (1920 wide there, so x is stretched): the background goes from #FF759A to almost
-# #FF75FF, and the band brightens with green left at 1. The pack can't add a layer's light to what's under it, so
-# it's added here, to the pictures it covers, at where the manifest puts them (ART_AT and so on).
-HER_BG = (0xFF, 0x75, 0x9A)
-HER_BAND = ((0x6B, 0x01, 0x0A), 226)
-LIGHT = (0xFF, 0x00, 0x96)
+# right and faster downwards: (x * GROW[0] + y * GROW[1] - GROW[2]) / 150, x and y in the screen's pixels.
+# Sampled on the Persona page with each (1920 wide there, so x is stretched): hers takes the background from
+# #FF759A to almost #FF75FF and brightens the band's red and blue; his adds less red and green, so it shows on
+# the band (as blue) and turns the art lavender. The pack can't add a layer's light to what's under it, so it's
+# added here, to the pictures it covers, at where the manifest puts them (ART_AT and so on). Him 0, her 1.
+LIGHT = ((49, 23, 560), (0xFF, 0x00, 0x96))
 GROW = (0.0375 * 1920 / 1240, 0.0875, 72)
-# The manifest's rects: the Persona, its flat light copy behind it, and the PARTY page's silhouette.
+BG = ((0x2B, 0x96, 0xFD), (0xFF, 0x75, 0x9A))
+BAND, BAND_H = ((0x00, 0x3A, 0x5C), (0x6B, 0x01, 0x0A)), 226
+# The manifest's rects: the Persona, its flat light copy behind it, and the PARTY page's silhouette; the copy's
+# and the silhouette's colours.
 ART_AT, ART_COPY_AT, HERO_AT = (440, 140, 1000, 1000), (400, 170, 1000, 1000), (600, 250, 860, 860)
-HER_ART_COPY, HER_HERO = (0xFF, 0x9B, 0xC8), (0x6B, 0x01, 0x0A)
+ART_COPY = ((0x4F, 0xA3, 0xFD), (0xFF, 0x9B, 0xC8))
+HERO = BAND
 SCREEN = (1240, 1080)
 
 
@@ -88,30 +91,31 @@ def fonts(dst):
                 json.dump(m, f, indent=1)
 
 
-def lit(rgb, alpha, at):
-    """A picture of colour rgb (an array h x w x 3, or one colour) and alpha with her magenta layer added, drawn
-    at at = (x, y, width, height) on the screen."""
+def lit(g, rgb, alpha, at):
+    """A picture of colour rgb (an array h x w x 3, or one colour) and alpha with protagonist g's layer added,
+    drawn at at = (x, y, width, height) on the screen."""
     h, w = alpha.shape
     x0, y0, aw, ah = at
     ys, xs = np.mgrid[0:h, 0:w]
     k = np.maximum(0, (x0 + (xs + 0.5) * aw / w) * GROW[0] + (y0 + (ys + 0.5) * ah / h) * GROW[1] - GROW[2])
-    out = np.asarray(rgb, np.float64) + (k / LIGHT[2])[..., None] * np.asarray(LIGHT, np.float64)
+    out = np.asarray(rgb, np.float64) + (k / 150)[..., None] * np.asarray(LIGHT[g], np.float64)
     out = np.dstack([np.clip(np.round(out), 0, 255), alpha]).astype(np.uint8)
     return Image.fromarray(out, "RGBA")
 
 
-def her_layer(dst):
+def layers(dst):
     w, h = SCREEN
     full = np.full((h, w), 255, np.uint8)
-    lit(HER_BG, full, (0, 0, w, h)).convert("RGB").save(os.path.join(dst, "bt_bg_1.png"))
-    band, bh = HER_BAND
-    lit(band, full[:bh], (0, 0, w, bh)).convert("RGB").save(os.path.join(dst, "bt_band_1.png"))
+    for g in (0, 1):
+        lit(g, BG[g], full, (0, 0, w, h)).convert("RGB").save(os.path.join(dst, "bt_bg_%d.png" % g))
+        lit(g, BAND[g], full[:BAND_H], (0, 0, w, BAND_H)).convert("RGB").save(
+            os.path.join(dst, "bt_band_%d.png" % g))
 
 
-def her_art(im, at, flat=None):
-    """The picture im (or its shape in colour flat) with her magenta layer added where it's drawn."""
+def lit_art(g, im, at, flat=None):
+    """The picture im (or its shape in colour flat) with protagonist g's layer added where it's drawn."""
     a = np.asarray(im.convert("RGBA"))
-    return lit(flat if flat else a[..., :3], a[..., 3], at)
+    return lit(g, flat if flat else a[..., :3], a[..., 3], at)
 
 
 def sprites(s):
@@ -246,7 +250,7 @@ def main(dst, cpk):
     idx = H.cpk_index(cpk)
     os.makedirs(dst, exist_ok=True)
     fonts(dst)
-    her_layer(dst)
+    layers(dst)
     free = T.pac(H.cpk_read(cpk, idx["data/init_free.bin"]))
     camp = free["init/camp.bin"]
     m = re.search(rb"c_main_01\.spr\0", camp)
@@ -283,8 +287,9 @@ def main(dst, cpk):
             sq = Image.new("RGBA", (side, side))
             sq.alpha_composite(im, ((side - im.width) // 2, side - im.height))
             sq.save(os.path.join(dst, "pf_%d.png" % pid))
-            her_art(sq, ART_AT).save(os.path.join(dst, "pf_%d_1.png" % pid))
-            her_art(sq, ART_COPY_AT, HER_ART_COPY).save(os.path.join(dst, "pf_%d_c1.png" % pid))
+            for g in (0, 1):
+                lit_art(g, sq, ART_AT).save(os.path.join(dst, "pf_%d_%d.png" % (pid, g)))
+                lit_art(g, sq, ART_COPY_AT, ART_COPY[g]).save(os.path.join(dst, "pf_%d_c%d.png" % (pid, g)))
     for ch, (bundle, name) in {1: ("data/init_2.bin", "c_cha01a"), 99: ("data/init_2F.bin", "c_cha99a")}.items():
         pic = T.pac(H.cpk_read(cpk, idx[bundle]))["camp/bustup/%s.tmx" % name]
         im = H.cleaned(H.tmx(pic))
@@ -296,7 +301,8 @@ def main(dst, cpk):
         sq = Image.new("RGBA", (side, side))
         sq.alpha_composite(flat, ((side - flat.width) // 2, 0))
         sq.save(os.path.join(dst, "bt_hero_%d.png" % ch))
-        her_art(sq, HERO_AT, HER_HERO).save(os.path.join(dst, "bt_hero_%d_1.png" % ch))
+        for g in (0, 1):
+            lit_art(g, sq, HERO_AT, HERO[g]).save(os.path.join(dst, "bt_hero_%d_%d.png" % (ch, g)))
 
 
 if __name__ == "__main__":
