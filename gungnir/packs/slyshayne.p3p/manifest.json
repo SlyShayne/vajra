@@ -34,7 +34,7 @@
     "b_known": { "state": 0 }, "b_card": { "state": 0 }, "b_name_s": { "state": 1 }, "b_hpf": { "state": 0 }, "b_pn": { "state": 0 },
     "b_a0": { "state": "?" }, "b_a1": { "state": "?" }, "b_a2": { "state": "?" }, "b_a3": { "state": "?" }, "b_a4": { "state": "?" },
     "b_a5": { "state": "?" }, "b_a6": { "state": "?" }, "b_a7": { "state": "?" }, "b_a8": { "state": "?" },
-    "b_pf": { "state": 1 }, "b_face0": { "state": 1 }, "b_face1": { "state": 2 }, "b_face2": { "state": 2 }, "b_face3": { "state": 2 },
+    "b_pf": { "state": 1 }, "b_prev": { "state": -1 }, "b_dir": { "state": 1 }, "b_turn": { "state": 0 }, "b_face0": { "state": 1 }, "b_face1": { "state": 2 }, "b_face2": { "state": 2 }, "b_face3": { "state": 2 },
     "tt_on": { "state": 0 }, "tt_op": { "state": 0 }, "t_block": { "state": "" }, "t_floor": { "state": "" }, "t_floor_x": { "state": 300 },
     "t_map": { "state": "[]" }, "t_shadows": { "state": "[]" }, "t_marks": { "state": "[]" }, "t_here": { "state": 0 }, "t_px": { "state": 0 }, "t_py": { "state": 0 }, "t_ang": { "state": 0 },
     "t_n": { "state": 0 }, "t_sel": { "state": -1 }, "t_d_pid": { "state": 1 }, "t_d_pname_s": { "state": 1 }, "t_d_tac_on": { "state": 0 },
@@ -524,7 +524,8 @@
             { "type": "image", "rect": [0, 0, 1240, 1080], "src": "assets/game/bt_bg_{g}.png", "fill": "stretch" },
             { "type": "image", "rect": [0, 0, 1240, 226], "src": "assets/game/bt_band_{g}.png", "fill": "stretch" },
             // ANALYSIS.
-            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 0", "children": [
+            // Each page fades in as it's turned to, under the header's slide.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 0", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [
               // Its arcana card (once analysed) top right, over the band.
               { "type": "image", "rect": [864, 100, 352, 440], "src": "assets/game/card_{b_card}.png", "visible": "b_known && b_card > 0" },
               { "type": "group", "rect": [864, 100, 352, 440], "visible": "!b_known", "children": [
@@ -567,10 +568,12 @@
               ] },
             ] },
             // PERSONA.
-            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 1", "children": [
-              // Standing on the bottom edge, cut off by it, its flat light copy offset behind it.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 1", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [
+              // Standing on the bottom edge, cut off by it, its flat light copy offset behind it. As in the camp
+              // menu, the copy is there at once and the Persona slides in over it from the right.
               { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{b_pf}_c{g}.png" },
-              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{b_pf}_{g}.png" },
+              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{b_pf}_{g}.png",
+                "anim": { "track": "x", "from": 160, "to": 0, "ms": 270, "ease": "out" } },
               { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["44 + 88 * {a} + ({a} >= 3 ? 18 : 0)", 92, 78, 110], "children": [
                 { "type": "rect", "rect": [0, 0, 78, 54], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
                 { "type": "image", "rect": [14, 7, 50, 40], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },
@@ -607,7 +610,7 @@
               ] },
             ] },
             // PARTY.
-            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 2", "children": [
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 2", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [
               // The protagonist as the flat figure SYSTEM and S.LINK show, head just under the band.
               { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{b_face0}_{g}.png" },
               // Where the party is, on the band, as the Tartarus screen has it.
@@ -638,11 +641,18 @@
               ] },
             ] },
             // The header: the gold band, the page's title in navy on its bottom edge, its top cut off by the
-            // screen, and the arrows, which cycle the pages.
+            // screen, and the arrows, which cycle the pages. On a turn the title leaves towards the other arrow
+            // and the new one comes in behind it from the tapped one's side, the two together: two slots, the
+            // page and the one left, each sliding when b_turn changes (both always shown, so their slides
+            // aren't lost to a widget just appearing).
             { "type": "rect", "rect": [0, 0, 1240, 72], "bg": "{g} ? '#FFDE00' : '#FFC348'" },
-            { "type": "image", "rect": [197, -11, 846, 86], "src": "assets/game/bt_title_analysis.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page == 0" },
-            { "type": "image", "rect": [204, -11, 832, 86], "src": "assets/game/bt_title_persona.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page == 1" },
-            { "type": "image", "rect": [320, -11, 599, 86], "src": "assets/game/bt_title_party.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page == 2" },
+            { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, 0, 1240, 86],
+              "anim": { "track": "x", "restart_on": "b_turn", "ms": 320, "ease": "in_out_quad",
+                        "from": "{s} == 0 ? (b_turn > 0 ? 1240 * b_dir : 0) : 0", "to": "{s} == 0 ? 0 : -1240 * b_dir" }, "children": [
+              { "type": "image", "rect": [197, -11, 846, 86], "src": "assets/game/bt_title_analysis.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 0" },
+              { "type": "image", "rect": [204, -11, 832, 86], "src": "assets/game/bt_title_persona.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 1" },
+              { "type": "image", "rect": [320, -11, 599, 86], "src": "assets/game/bt_title_party.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 2" },
+            ] },
             { "type": "image", "rect": [56, 5, 69, 62], "src": "assets/game/bt_arrow_l.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
             { "type": "image", "rect": [1115, 5, 69, 62], "src": "assets/game/bt_arrow_r.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
             { "type": "rect", "rect": [0, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [-1] } },

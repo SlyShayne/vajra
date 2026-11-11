@@ -25,6 +25,8 @@ local HER_ORPHEUS = 0xAE
 local LETTERS = { "A", "B", "C", "D", "E" }
 
 local page = 0
+-- The last turn of the page, for the header's slide: the page left (-1 before any), the arrow's step and a count.
+local prev, dir, turns = -1, 1, 0
 local sel = nil         -- the enemy picked on ANALYSIS, by its slot in the group
 local task = nil        -- the "field event" task's name, once found
 local members = {}
@@ -152,6 +154,9 @@ function M.update(publish, frame)
     local female = (mem.u32(home.FEMALE_FLAGS) >> 7) & 1 == 1
     publish("female", female and 1 or 0)
     publish("b_page", page)
+    publish("b_prev", prev)
+    publish("b_dir", dir)
+    publish("b_turn", turns)
     if page == 0 then
         analysis(publish)
     elseif page == 1 then
@@ -169,10 +174,13 @@ end
 
 function M.reset()
     task, sel, nextAt = nil, nil, 0
+    prev, turns = -1, 0
 end
 
 function tap_bt_page(step)
-    page = (page + tonumber(step)) % PAGES
+    step = tonumber(step)
+    prev, dir, turns = page, step, turns + 1
+    page = (page + step) % PAGES
     nextAt = 0
 end
 
