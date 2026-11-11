@@ -470,6 +470,7 @@ end
 
 -- For the battle screen (scripts/battle.lua), which shows the same party and Persona.
 M.party, M.details, M.header, M.TACTIC, M.TACTICS, M.SHOWN_ELEMENTS = party, details, header, TACTIC, TACTICS, SHOWN_ELEMENTS
+M.persona = persona
 M.ON_FLOOR, M.NAMES = ON_FLOOR, NAMES
 
 return M

@@ -570,10 +570,27 @@
             // PERSONA.
             { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 1", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [
               // Standing on the bottom edge, cut off by it, its flat light copy offset behind it. As in the camp
-              // menu, the copy is there at once and the Persona slides in over it from the right.
-              { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{b_pf}_c{g}.png" },
-              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{b_pf}_{g}.png",
-                "anim": { "track": "x", "from": 160, "to": 0, "ms": 270, "ease": "out" } },
+              // menu, the copy is there at once and the Persona slides in over it from the right. Swiping it looks
+              // at the stock's others (only looks): it leaves the way the finger went and the next comes in
+              // behind it, as the header's title does (slot 0 the one looked at, 1 the one left, hidden until
+              // a swipe).
+              { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, 0, 1240, 1080], "opacity": "{s} == 0 || b_vturn > 0 ? 1 : 0",
+                "anim": { "track": "x", "restart_on": "b_vturn", "ms": 320, "ease": "in_out_quad",
+                          "from": "{s} == 0 ? (b_vturn > 0 ? 1240 * b_vdir : 0) : 0", "to": "{s} == 0 ? 0 : -1240 * b_vdir" }, "children": [
+                { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_c{g}.png" },
+                { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_{g}.png",
+                  "anim": { "track": "x", "from": 160, "to": 0, "ms": 270, "ease": "out" } },
+              ] },
+              // EQUIPPED runs down the right edge over the one in use, as MAIN MENU does on the camp menu's.
+              // Two copies stacked and moved down a copy's length, over and over (a tiled image's scroll would
+              // draw it opaque, untinted).
+              { "type": "group", "rect": [1080, 72, 200, 1008], "clip": true, "visible": "b_equipped",
+                "anim": { "track": "opacity", "from": 0, "to": 0.85, "ms": 200, "ease": "out" }, "children": [
+                { "type": "group", "rect": [0, -2075, 200, 4150], "anim": { "track": "y", "from": 0, "to": 2075, "ms": 10400, "ease": "linear", "loop": true, "sync": true }, "children": [
+                  { "type": "image", "rect": [0, 0, 200, 2075], "src": "assets/game/bt_edge_equipped.png", "fill": "stretch", "tint": "{g} ? '#FF9BC8' : '#6892FF'" },
+                  { "type": "image", "rect": [0, 2075, 200, 2075], "src": "assets/game/bt_edge_equipped.png", "fill": "stretch", "tint": "{g} ? '#FF9BC8' : '#6892FF'" },
+                ] },
+              ] },
               { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["44 + 88 * {a} + ({a} >= 3 ? 18 : 0)", 92, 78, 110], "children": [
                 { "type": "rect", "rect": [0, 0, 78, 54], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
                 { "type": "image", "rect": [14, 7, 50, 40], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },
@@ -608,6 +625,8 @@
                 { "type": "rect", "rect": [0, 0, 380, 58], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 6 },
                 { "type": "label", "rect": [0, 4, 380, 50], "text": "{t_d_sk{k}}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "center" },
               ] },
+              // Swiping the portrait, last so nothing over it takes the swipe.
+              { "type": "rect", "rect": [400, 226, 840, 854], "on_swipe": { "left": { "call": "tap_bt_swipe", "args": [1] }, "right": { "call": "tap_bt_swipe", "args": [-1] } } },
             ] },
             // PARTY.
             { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 2", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [

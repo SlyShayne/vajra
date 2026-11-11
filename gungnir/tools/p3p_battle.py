@@ -31,7 +31,7 @@ import struct
 import sys
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import p3p_home as H
@@ -49,6 +49,8 @@ WORDS = {204: "PERSONA", 9: "MAIN", 275: "ITEM", 297: "SKILL", 317: "SYSTEM", 30
 LETTERS = {"P": (204, 0), "E": (204, 1), "R": (204, 2), "S": (204, 3), "O": (204, 4), "N": (204, 5), "A": (204, 6),
            "M": (9, 0), "I": (9, 2), "T": (275, 1), "K": (297, 1), "L": (297, 3), "U": (302, 3), "Y": (317, 1),
            "C": (406, 0), "D": (520, 1)}
+# EQUIPPED up the right edge, as the camp menu runs MAIN MENU: its letters' height and the space after it.
+EDGE_H, EDGE_GAP = 200, 0.7
 ARROW_SPRITE = 206
 # The affinities' icons, in the order the Persona page shows them (Sl St Pi Fi Ic El Wi Li Da), and their height.
 AFFINITY_SPRITES = [223, 224, 225, 226, 227, 228, 229, 230, 231]
@@ -198,6 +200,27 @@ def stem(g):
     return runs[len(runs) // 2] / h if runs else 0
 
 
+def solid(g):
+    """g with only its big pieces of ink: a corner of a neighbouring letter cut with it is dropped."""
+    mask = g.getchannel("A").point(lambda v: 1 if v > 40 else 0)
+    px = mask.load()
+    w, h = mask.size
+    label = 2
+    for y in range(h):
+        for x in range(w):
+            if px[x, y] == 1 and label < 255:
+                ImageDraw.floodfill(mask, (x, y), label)
+                label += 1
+    counts = mask.histogram()
+    big = max(counts[2:label]) if label > 2 else 0
+    keep = mask.point(lambda v: 255 if v >= 2 and counts[v] >= big * 0.15 else 0)
+    # Smooth edges kept: the letter's own alpha, cut to the pieces kept (grown a pixel to keep their fringe).
+    a = ImageChops.multiply(g.getchannel("A"), keep.filter(ImageFilter.MaxFilter(5)))
+    out = g.copy()
+    out.putalpha(a)
+    return out
+
+
 def letters(cut):
     """The letters, upright, white, CUT_H tall from the cap's top to the baseline, and the gap PERSONA has."""
     words = {}
@@ -217,7 +240,7 @@ def letters(cut):
         cols = [x for x, v in enumerate(ink(g)) if v > CUT_H // 25]  # drops slivers of the neighbours
         g = g.crop((cols[0], 0, cols[-1] + 1, CUT_H))
         bb = g.getbbox()
-        lib[ch] = fit(g.crop((0, bb[1], g.width, bb[3])), CUT_H)
+        lib[ch] = fit(solid(g).crop((0, bb[1], g.width, bb[3])), CUT_H)
     # Letters from other titles are a little heavier or lighter: bring each to PERSONA's weight.
     want = sorted(stem(lib[c]) for c in "PERSONA")[3]
     for ch, g in lib.items():
@@ -235,7 +258,20 @@ def letters(cut):
     return lib, gaps[len(gaps) // 2]
 
 
-def title(lib, gap, word):
+def q_from_o(o):
+    """No title has a Q: it's PERSONA's O with a tail through its bottom right, a stroke as heavy as the O's."""
+    w, h = o.size
+    s = stem(o) * h
+    big = Image.new("L", (w * 4, h * 4))
+    ImageDraw.Draw(big).line([(w * 4 * 0.66, h * 4 * 0.76), (w * 4 * 1.0, h * 4 * 1.0)], fill=255, width=round(s * 4))
+    tail = big.resize((w, h), Image.LANCZOS)
+    a = ImageChops.lighter(o.getchannel("A"), tail)
+    q = Image.new("RGBA", (w, h), "white")
+    q.putalpha(a)
+    return q
+
+
+def title(lib, gap, word, height=HEIGHT):
     parts = [lib[c] for c in word]
     out = Image.new("RGBA", (sum(p.width for p in parts) + gap * (len(parts) - 1), CUT_H))
     x = 0
@@ -243,7 +279,16 @@ def title(lib, gap, word):
         out.alpha_composite(p, (x, 0))
         x += p.width + gap
     # Slanted at the cut's size, then brought down once, so the edges stay clean.
-    return fit(shear(out, SLANT), HEIGHT)
+    return fit(shear(out, SLANT), height)
+
+
+def edge_word(lib, gap, word):
+    """The word the way the camp menu runs MAIN MENU up its right edge: EDGE_H tall, turned to read upwards, with
+    EDGE_GAP of its height after it so it repeats when tiled down the screen."""
+    w = title(lib, gap, word, EDGE_H)
+    out = Image.new("RGBA", (w.width + round(EDGE_GAP * EDGE_H), EDGE_H))
+    out.alpha_composite(w, (0, 0))
+    return out.rotate(90, expand=True)
 
 
 def main(dst, cpk):
@@ -261,8 +306,10 @@ def main(dst, cpk):
         return pics[t].crop((x1, y1, x2, y2)).convert("RGBA")
 
     lib, gap = letters(cut)
+    lib["Q"] = q_from_o(lib["O"])
     for word in PAGES:
         title(lib, gap, word).save(os.path.join(dst, "bt_title_%s.png" % word.lower()))
+    edge_word(lib, gap, "EQUIPPED").save(os.path.join(dst, "bt_edge_equipped.png"))
     for k, i in enumerate(AFFINITY_SPRITES):
         # Their inner lines are half-transparent pixels, which a hard edge would lose: scaled smoothly instead.
         icon = cut(i)

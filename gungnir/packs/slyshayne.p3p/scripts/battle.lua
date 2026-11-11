@@ -29,6 +29,9 @@ local page = 0
 local prev, dir, turns = -1, 1, 0
 -- The same for each member's tactic, by their place in the party: the name left, the step and a count.
 local tacPrev, tacDir, tacTurns = {}, {}, {}
+-- PERSONA: the stock slot being looked at (nil: the one in use), and its last swipe for the art's slide (the
+-- picture left, the step and a count).
+local view, viewPrev, viewDir, viewTurns = nil, 0, 1, 0
 local sel = nil         -- the enemy picked on ANALYSIS, by its slot in the group
 local task = nil        -- the "field event" task's name, once found
 local members = {}
@@ -145,6 +148,24 @@ local function party(publish, female)
     end
 end
 
+-- The protagonist's Personas: the stock's filled slots in order (and .at[slot] for those), and the one in use.
+local function stock()
+    local slots = { at = {} }
+    for s = 0, home.STOCK_SLOTS - 1 do
+        local p = home.STOCK + home.PERSONA * s
+        if mem.u16(p) ~= 0 and mem.u16(p + 2) > 0 then
+            slots[#slots + 1] = s
+            slots.at[s] = #slots
+        end
+    end
+    return slots, math.min(mem.u16(home.EQUIPPED), home.STOCK_SLOTS - 1)
+end
+
+-- A Persona's picture: hers is her own Orpheus.
+local function art(id, female)
+    return (female and id == 1) and HER_ORPHEUS or id
+end
+
 -- True in a battle on a floor of Tartarus.
 function M.active()
     return tartarus.active() and mem.u8(tartarus.ON_FLOOR) == 0
@@ -165,12 +186,20 @@ function M.update(publish, frame)
     if page == 0 then
         analysis(publish)
     elseif page == 1 then
-        local pid
-        tartarus.details(function(k, v)
-            if k == "t_d_pid" then pid = v end
-            publish(k, v)
-        end, tartarus.party()[1])
-        publish("b_pf", (female and pid == 1) and HER_ORPHEUS or pid)
+        -- The Persona being looked at (the one in use until a swipe), read from the stock: looking changes
+        -- nothing in the game.
+        local slots, equipped = stock()
+        if not view or not slots.at[view] then view = equipped end
+        local hero = tartarus.party()[1]
+        local m = {}
+        for k, v in pairs(hero) do m[k] = v end
+        m.p = tartarus.persona(home.STOCK + home.PERSONA * view)
+        tartarus.details(publish, m)
+        publish("b_pf", art(m.p.id, female))
+        publish("b_pfprev", viewPrev)
+        publish("b_vdir", viewDir)
+        publish("b_vturn", viewTurns)
+        publish("b_equipped", view == equipped and 1 or 0)
     else
         tartarus.header(publish)
         party(publish, female)
@@ -181,12 +210,28 @@ function M.reset()
     task, sel, nextAt = nil, nil, 0
     prev, turns = -1, 0
     tacPrev, tacDir, tacTurns = {}, {}, {}
+    view, viewTurns = nil, 0
 end
 
 function tap_bt_page(step)
     step = tonumber(step)
     prev, dir, turns = page, step, turns + 1
     page = (page + step) % PAGES
+    -- PERSONA opens on the Persona in use, its art not sliding.
+    view, viewTurns = nil, 0
+    nextAt = 0
+end
+
+-- A swipe on PERSONA: the next (1) or the previous (-1) Persona in the stock, to look at.
+function tap_bt_swipe(step)
+    step = tonumber(step)
+    local slots, equipped = stock()
+    if #slots < 2 then return false end
+    local at = slots.at[view or equipped] or 1
+    local female = (mem.u32(home.FEMALE_FLAGS) >> 7) & 1 == 1
+    viewPrev = art(mem.u16(home.STOCK + home.PERSONA * slots[at] + 2), female)
+    view = slots[(at - 1 + step) % #slots + 1]
+    viewDir, viewTurns = step, viewTurns + 1
     nextAt = 0
 end
 
