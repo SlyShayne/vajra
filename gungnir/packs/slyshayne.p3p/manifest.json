@@ -520,7 +520,10 @@
           { "type": "group", "repeat": "2", "repeat_var": "g", "rect": [0, 0, 1240, 1080], "visible": "female == {g}", "children": [
             { "type": "rect", "rect": [0, 0, 1240, 1080], "bg": "#2B96FD", "visible": "{g} == 0" },
             { "type": "image", "rect": [0, 0, 1240, 1080], "src": "assets/game/bt_bg_1.png", "fill": "stretch", "visible": "{g} == 1" },
-            { "type": "rect", "rect": [0, 0, 1240, 226], "bg": "{g} ? '#6B010A' : '#003A5C'" },
+            // Her menu's magenta layer, over the background, the band and the art, is added to their pictures
+            // (bt_bg_1, bt_band_1, and the art's _1 and _c1 copies), each for where it's drawn here.
+            { "type": "rect", "rect": [0, 0, 1240, 226], "bg": "#003A5C", "visible": "{g} == 0" },
+            { "type": "image", "rect": [0, 0, 1240, 226], "src": "assets/game/bt_band_1.png", "fill": "stretch", "visible": "{g} == 1" },
             // ANALYSIS.
             { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 0", "children": [
               // Its arcana card (once analysed) top right, over the band.
@@ -567,8 +570,10 @@
             // PERSONA.
             { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 1", "children": [
               // Standing on the bottom edge, cut off by it, its flat light copy offset behind it.
-              { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{t_d_pid}.png", "tint": "{g} ? '#FF9BC8' : '#4FA3FD'" },
-              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{t_d_pid}.png" },
+              { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{t_d_pid}.png", "tint": "#4FA3FD", "visible": "{g} == 0" },
+              { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{t_d_pid}_c1.png", "visible": "{g} == 1" },
+              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{t_d_pid}.png", "visible": "{g} == 0" },
+              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{t_d_pid}_1.png", "visible": "{g} == 1" },
               { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["44 + 88 * {a} + ({a} >= 3 ? 18 : 0)", 92, 78, 110], "children": [
                 { "type": "rect", "rect": [0, 0, 78, 54], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
                 { "type": "image", "rect": [14, 7, 50, 40], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },
@@ -607,7 +612,8 @@
             // PARTY.
             { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 2", "children": [
               // The protagonist as the flat figure SYSTEM and S.LINK show, head just under the band.
-              { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{b_face0}.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+              { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{b_face0}.png", "tint": "#003A5C", "visible": "{g} == 0" },
+              { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{b_face0}_1.png", "visible": "{g} == 1" },
               // Where the party is, on the band, as the Tartarus screen has it.
               { "type": "label", "rect": [28, 110, 1000, 70], "text": "{t_block}", "font": "assets/game/bt_font_gold{g}.json", "size": 104, "scale_x": 1.25, "origin": [0, 0.5] },
               { "type": "label", "rect": ["t_floor_x", 130, 200, 30], "text": "{t_floor}", "font": "assets/game/font_home_white.json", "size": 52 },
