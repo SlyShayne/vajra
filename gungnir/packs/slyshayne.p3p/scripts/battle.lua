@@ -2,7 +2,8 @@
 -- (gungnir/notes/p3p-menu-design.md) under its gold header, whose arrows cycle them:
 -- - ANALYSIS: the Shadows being fought as a list, and the one picked as the Persona page shows a Persona: its
 --   arcana card, name, level and HP, and its affinities once Mitsuru has analysed its kind.
--- - PERSONA: the protagonist's Persona, as the camp menu's Persona page has it.
+-- - PERSONA: the protagonist's Persona, as the camp menu's Persona page has it, or on the turn of a member the
+--   player directs, theirs.
 -- - PARTY: the party, HP and SP, and the others' tactics, which can be changed from here.
 -- Read from the game's memory (gungnir/notes/p3p-ULUS10512-memory.md, Battles).
 local M = {}
@@ -19,6 +20,10 @@ local ENEMY, ENEMY_SLOTS = 0x3C, 5
 -- [ENEMY_AFFINITIES] (the Personas' layout), names 19 apart, and a bit each once analysed.
 local ENEMY_STATS, ENEMY_STAT, ENEMY_AFFINITIES = 0x08C40CEC, 0x3E, 0x08C40CE8
 local ENEMY_NAMES, ANALYSED = 0x08C52C40, 0x08E688E0
+-- Whose turn it is: [BATTLE] + ACTOR points at the acting unit (0 between turns), whose UNIT_RECORD is the
+-- member's record for one of the party. Found by stepping a battle's turns (notes, Battles).
+local BATTLE, ACTOR, UNIT_RECORD = 0x08C40D08, 0x19C8, 0xA58
+local DIRECT = 4         -- the Direct Commands tactic: the player picks this member's actions
 local PAGES = 3
 -- Her Orpheus's picture: data/camp/persona/pst_0AE.tmx, the one the protagonist select shows.
 local HER_ORPHEUS = 0xAE
@@ -32,6 +37,9 @@ local tacPrev, tacDir, tacTurns = {}, {}, {}
 -- PERSONA: the stock slot being looked at (nil: the one in use), and its last swipe for the art's slide (the
 -- picture left, the step and a count).
 local view, viewPrev, viewDir, viewTurns = nil, 0, 1, 0
+-- Whose Persona PERSONA shows: 1 the protagonist's, or the character number of a member the player is directing
+-- on their turn (nil until the page shows), and the picture shown last, for the slide when that changes.
+local shown, shownArt = nil, 0
 local sel = nil         -- the enemy picked on ANALYSIS, by its slot in the group
 local task = nil        -- the "field event" task's name, once found
 local members = {}
@@ -166,6 +174,20 @@ local function art(id, female)
     return (female and id == 1) and HER_ORPHEUS or id
 end
 
+-- Whose Persona to show, from whose turn it is: a member on Direct Commands on theirs, the protagonist on his or
+-- an AI-run member's, and whoever was shown while no member acts (an enemy's turn, or between turns).
+local function whose(members, was)
+    local b = mem.u32(BATTLE)
+    local unit = ram(b) and mem.u32(b + ACTOR) or 0
+    if not ram(unit) then return was or 1 end
+    local rec = mem.u32(unit + UNIT_RECORD)
+    if rec == home.HERO then return 1 end
+    for i = 2, #members do
+        if members[i].rec == rec then return members[i].tactic == DIRECT and members[i].ch or 1 end
+    end
+    return was or 1
+end
+
 -- True in a battle on a floor of Tartarus.
 function M.active()
     return tartarus.active() and mem.u8(tartarus.ON_FLOOR) == 0
@@ -186,20 +208,36 @@ function M.update(publish, frame)
     if page == 0 then
         analysis(publish)
     elseif page == 1 then
-        -- The Persona being looked at (the one in use until a swipe), read from the stock: looking changes
-        -- nothing in the game.
-        local slots, equipped = stock()
-        if not view or not slots.at[view] then view = equipped end
-        local hero = tartarus.party()[1]
-        local m = {}
-        for k, v in pairs(hero) do m[k] = v end
-        m.p = tartarus.persona(home.STOCK + home.PERSONA * view)
+        local members = tartarus.party()
+        local who = whose(members, shown)
+        -- Back to the protagonist, his own Persona in use again.
+        if who ~= shown and who == 1 then view = nil end
+        local m, isEquipped = {}, true
+        if who == 1 then
+            -- The Persona being looked at (the one in use until a swipe), read from the stock: looking changes
+            -- nothing in the game.
+            local slots, equipped = stock()
+            if not view or not slots.at[view] then view = equipped end
+            for k, v in pairs(members[1]) do m[k] = v end
+            m.p = tartarus.persona(home.STOCK + home.PERSONA * view)
+            isEquipped = view == equipped
+        else
+            for _, member in ipairs(members) do
+                if member.ch == who then m = member end
+            end
+        end
+        local pf = art(m.p.id, female and who == 1)
+        -- A turn that changes whose Persona shows slides the new one in, as a swipe does.
+        if shown and who ~= shown and pf ~= shownArt then
+            viewPrev, viewDir, viewTurns = shownArt, 1, viewTurns + 1
+        end
+        shown, shownArt = who, pf
         tartarus.details(publish, m)
-        publish("b_pf", art(m.p.id, female))
+        publish("b_pf", pf)
         publish("b_pfprev", viewPrev)
         publish("b_vdir", viewDir)
         publish("b_vturn", viewTurns)
-        publish("b_equipped", view == equipped and 1 or 0)
+        publish("b_equipped", isEquipped and 1 or 0)
     else
         tartarus.header(publish)
         party(publish, female)
@@ -211,6 +249,7 @@ function M.reset()
     prev, turns = -1, 0
     tacPrev, tacDir, tacTurns = {}, {}, {}
     view, viewTurns = nil, 0
+    shown = nil
 end
 
 function tap_bt_page(step)
@@ -218,13 +257,15 @@ function tap_bt_page(step)
     prev, dir, turns = page, step, turns + 1
     page = (page + step) % PAGES
     -- PERSONA opens on the Persona in use, its art not sliding.
-    view, viewTurns = nil, 0
+    view, viewTurns, shown = nil, 0, nil
     nextAt = 0
 end
 
--- A swipe on PERSONA: the next (1) or the previous (-1) Persona in the stock, to look at.
+-- A swipe on PERSONA: the next (1) or the previous (-1) Persona in the stock, to look at. Not while a member's
+-- shows: they have only the one.
 function tap_bt_swipe(step)
     step = tonumber(step)
+    if shown and shown ~= 1 then return false end
     local slots, equipped = stock()
     if #slots < 2 then return false end
     local at = slots.at[view or equipped] or 1

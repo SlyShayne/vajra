@@ -582,15 +582,10 @@
                   "anim": { "track": "x", "from": 160, "to": 0, "ms": 270, "ease": "out" } },
               ] },
               // EQUIPPED runs down the right edge over the one in use, as MAIN MENU does on the camp menu's.
-              // Two copies stacked and moved down a copy's length, over and over (a tiled image's scroll would
-              // draw it opaque, untinted).
-              { "type": "group", "rect": [1080, 72, 200, 1008], "clip": true, "visible": "b_equipped",
-                "anim": { "track": "opacity", "from": 0, "to": 0.85, "ms": 200, "ease": "out" }, "children": [
-                { "type": "group", "rect": [0, -2075, 200, 4150], "anim": { "track": "y", "from": 0, "to": 2075, "ms": 10400, "ease": "linear", "loop": true, "sync": true }, "children": [
-                  { "type": "image", "rect": [0, 0, 200, 2075], "src": "assets/game/bt_edge_equipped.png", "fill": "stretch", "tint": "{g} ? '#FF9BC8' : '#6892FF'" },
-                  { "type": "image", "rect": [0, 2075, 200, 2075], "src": "assets/game/bt_edge_equipped.png", "fill": "stretch", "tint": "{g} ? '#FF9BC8' : '#6892FF'" },
-                ] },
-              ] },
+              { "type": "image", "rect": [1080, 72, 200, 1008], "src": "assets/game/bt_edge_equipped.png", "visible": "b_equipped",
+                "tint": "{g} ? '#FF9BC8' : '#6892FF'",
+                "anim": [{ "track": "opacity", "from": 0, "to": 0.85, "ms": 200, "ease": "out" },
+                         { "track": "scroll_y", "speed": 200, "sync": true }] },
               { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["44 + 88 * {a} + ({a} >= 3 ? 18 : 0)", 92, 78, 110], "children": [
                 { "type": "rect", "rect": [0, 0, 78, 54], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
                 { "type": "image", "rect": [14, 7, 50, 40], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },

@@ -278,8 +278,13 @@ Mitsuru's analysis finish, against the game's target bar and analysis panel.
 | `0x08E688E0` | Enemies analysed (bit `id & 7` of byte `id >> 3`): set as Mitsuru's analysis finishes. The game's analysis panel then shows all of the enemy's affinities |
 
 The party's HP and SP in battle are their records' (`0x08E63BF0` him, `0x08E68BB8 + 0x118 * (ch - 2)`), live: his
-fell from 83 to 69 as a Maya hit him. Who is acting, and the turn order, weren't found in the state (only in the draw
-lists).
+fell from 83 to 69 as a Maya hit him. The turn order wasn't found in the state (only in the draw lists).
+
+Whose turn it is: `[[0x08C40D08] + 0x19C8]` points at the acting unit, through its turn and its action; it's 0 on
+an enemy's turn and between some turns. A party member's unit has the member's record at `+0xA58` (`0x08E63BF0`
+him). Found from `bt_ref.ppst` with Yukari and Junpei on Direct Commands, stepping five turns (him, Junpei,
+Yukari, him, Junpei) against the battle HUD's marked portrait. `[0x08C40D08]` (the battle, `0x0948E130` there)
+sits beside the battle's table pointers above.
 
 ## Draw lists (not state)
 
