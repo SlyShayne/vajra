@@ -629,10 +629,17 @@
                 { "type": "rect", "rect": [276, 130, 300, 24], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 12 },
                 { "type": "rect", "rect": [279, 133, "max(18, 294 * b_pspf{i})", 18], "bg": "#6F58D6", "radius": 9 },
                 { "type": "label", "rect": [580, 118, 200, 46], "text": "{b_sp{i}}/{b_msp{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "text_align": "right" },
-                // Their tactics, as EQUIP shows a slot's setting: gold on navy, the arrows step it.
+                // Their tactics, as EQUIP shows a slot's setting: gold on navy, the arrows step it. The name
+                // slides between the arrows as the header's title does (the slots: the tactic and the one left).
                 { "type": "group", "rect": [824, 52, 392, 72], "visible": "b_tac_on{i}", "children": [
                   { "type": "rect", "rect": [0, 0, 392, 72], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 8 },
-                  { "type": "label", "rect": [52, 16, 288, 40], "text": "{b_tac{i}}", "font": "assets/game/bt_font_gold{g}.json", "size": 40, "text_align": "center" },
+                  { "type": "group", "rect": [54, 0, 284, 72], "clip": true, "children": [
+                    { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, 0, 284, 72],
+                      "anim": { "track": "x", "restart_on": "b_tturn{i}", "ms": 320, "ease": "in_out_quad",
+                                "from": "{s} == 0 ? (b_tturn{i} > 0 ? 284 * b_tdir{i} : 0) : 0", "to": "{s} == 0 ? 0 : -284 * b_tdir{i}" }, "children": [
+                      { "type": "label", "rect": [0, 16, 284, 40], "text": "{=({s}) == 0 ? b_tac{i} : b_tprev{i}}", "font": "assets/game/bt_font_gold{g}.json", "size": 38, "text_align": "center" },
+                    ] },
+                  ] },
                   { "type": "image", "rect": [14, 20, 36, 32], "src": "assets/game/bt_arrow_l.png", "fill": "stretch", "tint": "{g} ? '#FFDE00' : '#FFC348'" },
                   { "type": "image", "rect": [342, 20, 36, 32], "src": "assets/game/bt_arrow_r.png", "fill": "stretch", "tint": "{g} ? '#FFDE00' : '#FFC348'" },
                   { "type": "rect", "rect": [0, 0, 196, 72], "on_tap": { "call": "tap_bt_tactic", "args": ["{i}", -1] } },

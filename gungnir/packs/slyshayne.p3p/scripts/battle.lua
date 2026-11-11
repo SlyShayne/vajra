@@ -27,6 +27,8 @@ local LETTERS = { "A", "B", "C", "D", "E" }
 local page = 0
 -- The last turn of the page, for the header's slide: the page left (-1 before any), the arrow's step and a count.
 local prev, dir, turns = -1, 1, 0
+-- The same for each member's tactic, by their place in the party: the name left, the step and a count.
+local tacPrev, tacDir, tacTurns = {}, {}, {}
 local sel = nil         -- the enemy picked on ANALYSIS, by its slot in the group
 local task = nil        -- the "field event" task's name, once found
 local members = {}
@@ -136,6 +138,9 @@ local function party(publish, female)
             publish("b_pspf" .. i, maxSp > 0 and math.min(1, m.sp / maxSp) or 0)
             publish("b_tac_on" .. i, m.tactic and 1 or 0)
             publish("b_tac" .. i, m.tactic and (tartarus.TACTICS[m.tactic] or "") or "")
+            publish("b_tprev" .. i, tacPrev[i] or "")
+            publish("b_tdir" .. i, tacDir[i] or 1)
+            publish("b_tturn" .. i, tacTurns[i] or 0)
         end
     end
 end
@@ -175,6 +180,7 @@ end
 function M.reset()
     task, sel, nextAt = nil, nil, 0
     prev, turns = -1, 0
+    tacPrev, tacDir, tacTurns = {}, {}, {}
 end
 
 function tap_bt_page(step)
@@ -194,10 +200,12 @@ end
 
 -- Steps member i's tactics through the five the game offers, writing them where it keeps them.
 function tap_bt_tactic(i, step)
-    local m = members[tonumber(i) + 1]
+    i, step = tonumber(i), tonumber(step)
+    local m = members[i + 1]
     if not m or not m.tactic then return false end
-    local t = ((m.tactic + tonumber(step)) % 5 + 5) % 5
+    local t = ((m.tactic + step) % 5 + 5) % 5
     mem.write8(m.rec + tartarus.TACTIC, t)
+    tacPrev[i], tacDir[i], tacTurns[i] = tartarus.TACTICS[m.tactic] or "", step, (tacTurns[i] or 0) + 1
     nextAt = 0
 end
 
