@@ -574,12 +574,16 @@
               // at the stock's others (only looks): it leaves the way the finger went and the next comes in
               // behind it, as the header's title does (slot 0 the one looked at, 1 the one left, hidden until
               // a swipe).
-              { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, 0, 1240, 1080], "opacity": "{s} == 0 || b_vturn > 0 ? 1 : 0",
+              // Cut off at the band's foot, so it stands behind the affinities. A slide moves it 1480, the art's
+              // right edge (1440) and more, so the one left goes wholly off the screen.
+              { "type": "group", "rect": [0, 226, 1240, 854], "clip": true, "children": [
+              { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, -226, 1240, 1080], "opacity": "{s} == 0 || b_vturn > 0 ? 1 : 0",
                 "anim": { "track": "x", "restart_on": "b_vturn", "ms": 320, "ease": "in_out_quad",
-                          "from": "{s} == 0 ? (b_vturn > 0 ? 1240 * b_vdir : 0) : 0", "to": "{s} == 0 ? 0 : -1240 * b_vdir" }, "children": [
+                          "from": "{s} == 0 ? (b_vturn > 0 ? 1480 * b_vdir : 0) : 0", "to": "{s} == 0 ? 0 : -1480 * b_vdir" }, "children": [
                 { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_c{g}.png" },
                 { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_{g}.png",
                   "anim": { "track": "x", "from": 160, "to": 0, "ms": 270, "ease": "out" } },
+              ] },
               ] },
               // EQUIPPED runs down the right edge over the one in use, as MAIN MENU does on the camp menu's.
               { "type": "image", "rect": [1080, 72, 200, 1008], "src": "assets/game/bt_edge_equipped.png", "visible": "b_equipped",
