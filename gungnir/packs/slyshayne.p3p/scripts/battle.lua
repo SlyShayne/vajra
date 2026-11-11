@@ -1,0 +1,191 @@
+-- The battle screen: in a battle on a floor of Tartarus, pages in the camp menu's design
+-- (gungnir/notes/p3p-menu-design.md) under its gold header, whose arrows cycle them:
+-- - ANALYSIS: the Shadows being fought as a list, and the one picked as the Persona page shows a Persona: its
+--   arcana card, name, level and HP, and its affinities once Mitsuru has analysed its kind.
+-- - PERSONA: the protagonist's Persona, as the camp menu's Persona page has it.
+-- - PARTY: the party, HP and SP, and the others' tactics, which can be changed from here.
+-- Read from the game's memory (gungnir/notes/p3p-ULUS10512-memory.md, Battles).
+local M = {}
+local home = pack.require("scripts/home")
+local tartarus = pack.require("scripts/tartarus")
+
+-- The group being fought: the "field event" task's data holds it at +GROUP. Tasks are a name and, 0x38 after
+-- it, a pointer to their data; they're looked for in TASKS once a battle, by name.
+local TASKS, TASKS_SIZE, TASK_NAME, GROUP = 0x08F80000, 0x40000, "field event\0", 0x3C
+-- A group: u16 1, u16 how many are left, u32 its first enemy; the enemies ENEMY apart, +2 the enemy's id (0
+-- once beaten), +6 level, +8 HP, +0xA SP.
+local ENEMY, ENEMY_SLOTS = 0x3C, 5
+-- By id: stats ENEMY_STAT apart at [ENEMY_STATS] (+2 arcana, +4 max HP), affinities 34 apart at
+-- [ENEMY_AFFINITIES] (the Personas' layout), names 19 apart, and a bit each once analysed.
+local ENEMY_STATS, ENEMY_STAT, ENEMY_AFFINITIES = 0x08C40CEC, 0x3E, 0x08C40CE8
+local ENEMY_NAMES, ANALYSED = 0x08C52C40, 0x08E688E0
+local PAGES = 3
+local LETTERS = { "A", "B", "C", "D", "E" }
+
+local page = 0
+local sel = nil         -- the enemy picked on ANALYSIS, by its slot in the group
+local task = nil        -- the "field event" task's name, once found
+local members = {}
+
+local function ram(a)
+    return a >= 0x08800000 and a < 0x0A000000
+end
+
+local function findTask()
+    local area = mem.read(TASKS, TASKS_SIZE)
+    local from = 1
+    while true do
+        local i = string.find(area, TASK_NAME, from, true)
+        if not i then return nil end
+        local at = TASKS + i - 1
+        local data = mem.u32(at + 0x38)
+        if ram(data) and ram(mem.u32(data + GROUP)) then return at end
+        from = i + 1
+    end
+end
+
+-- The group's enemies still standing: slot, id, level, HP, SP.
+local function group()
+    if not task or mem.read(task, #TASK_NAME) ~= TASK_NAME then task = findTask() end
+    if not task then return {} end
+    local g = mem.u32(mem.u32(task + 0x38) + GROUP)
+    if not ram(g) or mem.u16(g) ~= 1 then return {} end
+    local first = mem.u32(g + 4)
+    if not ram(first) then return {} end
+    local out = {}
+    for k = 0, ENEMY_SLOTS - 1 do
+        local e = first + ENEMY * k
+        local id = mem.u16(e + 2)
+        if id > 0 and id < 0x200 then
+            out[#out + 1] = { slot = k, id = id, lv = mem.u16(e + 6), hp = mem.u16(e + 8) }
+        end
+    end
+    return out
+end
+
+local function mark(flags)
+    if flags & 0x08 ~= 0 then return "Wk" end
+    if flags & 0x04 ~= 0 then return "Dr" end
+    if flags & 0x02 ~= 0 then return "Rpl" end
+    if flags & 0x01 ~= 0 then return "Nul" end
+    if flags & 0x10 ~= 0 then return "Str" end
+    return ""
+end
+
+local function analysis(publish)
+    local foes = group()
+    publish("b_n", #foes)
+    local picked
+    for i, f in ipairs(foes) do
+        if f.slot == sel then picked = i end
+    end
+    if not picked and foes[1] then
+        picked, sel = 1, foes[1].slot
+    end
+    local stats, affinities = mem.u32(ENEMY_STATS), mem.u32(ENEMY_AFFINITIES)
+    for i = 1, ENEMY_SLOTS do
+        local f = foes[i]
+        if f then
+            local maxHp = ram(stats) and mem.u16(stats + ENEMY_STAT * f.id + 4) or 0
+            f.hpf = maxHp > 0 and math.min(1, f.hp / maxHp) or 0
+            publish("b_e" .. (i - 1), home.cstring(ENEMY_NAMES + 19 * f.id, 19))
+            publish("b_tag" .. (i - 1), LETTERS[f.slot + 1])
+            publish("b_hpf" .. (i - 1), f.hpf)
+        end
+    end
+    publish("b_pick", picked and picked - 1 or -1)
+    local f = picked and foes[picked]
+    if not f then return end
+    local known = (mem.u8(ANALYSED + (f.id >> 3)) >> (f.id & 7)) & 1 == 1
+    local arcana = ram(stats) and mem.u8(stats + ENEMY_STAT * f.id + 2) or 0
+    publish("b_name", home.cstring(ENEMY_NAMES + 19 * f.id, 19))
+    publish("b_name_s", home.fitScale(home.cstring(ENEMY_NAMES + 19 * f.id, 19), 54, 470))
+    publish("b_lv", f.lv)
+    publish("b_arc", home.ARCANA[arcana] or "")
+    publish("b_card", (arcana >= 1 and arcana <= 24) and arcana or 0)
+    publish("b_hpf", f.hpf)
+    publish("b_hppc", math.floor(f.hpf * 100 + 0.5))
+    publish("b_known", known and 1 or 0)
+    for k, el in ipairs(tartarus.SHOWN_ELEMENTS) do
+        local m = "?"
+        if known and ram(affinities) then m = mark(mem.u16(affinities + 34 * f.id + 2 * el) >> 8) end
+        publish("b_a" .. (k - 1), m)
+    end
+end
+
+local function party(publish, female)
+    members = tartarus.party()
+    publish("b_pn", #members)
+    for i = 0, 3 do
+        local m = members[i + 1]
+        if m then
+            local base = home.BASE_HP_SP + 4 * (11 * m.lv + m.ch)
+            local maxHp, maxSp = mem.u16(base), mem.u16(base + 2)
+            publish("b_face" .. i, (m.ch == 1 and female) and 99 or m.ch)
+            publish("b_pname" .. i, m.name)
+            publish("b_plv" .. i, m.lv)
+            publish("b_hp" .. i, m.hp)
+            publish("b_sp" .. i, m.sp)
+            publish("b_mhp" .. i, maxHp)
+            publish("b_msp" .. i, maxSp)
+            publish("b_phpf" .. i, maxHp > 0 and math.min(1, m.hp / maxHp) or 0)
+            publish("b_pspf" .. i, maxSp > 0 and math.min(1, m.sp / maxSp) or 0)
+            publish("b_tac_on" .. i, m.tactic and 1 or 0)
+            publish("b_tac" .. i, m.tactic and (tartarus.TACTICS[m.tactic] or "") or "")
+        end
+    end
+end
+
+-- True in a battle on a floor of Tartarus.
+function M.active()
+    return tartarus.active() and mem.u8(tartarus.ON_FLOOR) == 0
+end
+
+local EVERY = 4
+local nextAt = 0
+
+function M.update(publish, frame)
+    if frame < nextAt then return end
+    nextAt = frame + EVERY
+    local female = (mem.u32(home.FEMALE_FLAGS) >> 7) & 1 == 1
+    publish("female", female and 1 or 0)
+    publish("b_page", page)
+    if page == 0 then
+        analysis(publish)
+    elseif page == 1 then
+        local hero = tartarus.party()[1]
+        tartarus.details(publish, hero)
+        publish("b_art", female and 99 or 1)
+    else
+        tartarus.header(publish)
+        party(publish, female)
+    end
+end
+
+function M.reset()
+    task, sel, nextAt = nil, nil, 0
+end
+
+function tap_bt_page(step)
+    page = (page + tonumber(step)) % PAGES
+    nextAt = 0
+end
+
+function tap_bt_enemy(i)
+    i = tonumber(i)
+    local foes = group()
+    if not foes[i + 1] then return false end
+    sel = foes[i + 1].slot
+    nextAt = 0
+end
+
+-- Steps member i's tactics through the five the game offers, writing them where it keeps them.
+function tap_bt_tactic(i, step)
+    local m = members[tonumber(i) + 1]
+    if not m or not m.tactic then return false end
+    local t = ((m.tactic + tonumber(step)) % 5 + 5) % 5
+    mem.write8(m.rec + tartarus.TACTIC, t)
+    nextAt = 0
+end
+
+return M

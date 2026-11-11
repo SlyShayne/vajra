@@ -285,6 +285,10 @@ local homeSince = nil
 local tartarus = pack.require("scripts/tartarus")
 local tartarusSince = nil
 
+-- The battle screen, in its battles (scripts/battle.lua), instead of the Tartarus screen.
+local battle = pack.require("scripts/battle")
+local battleSince = nil
+
 -- Choices in conversations (Yes/No and the like): this screen draws the box, the game's doesn't. Each
 -- message window is in a list (WIN_LIST + 0xC: the first node; a node's +0x4 the next, +0xC its window).
 -- A window's first word is its state: bits 0xC00 are 0x800 while it's asking, and its +0x40 then holds
@@ -494,7 +498,18 @@ function update(info)
     end
     publish("home_on", homeOn and 1 or 0)
     publish("home_op", homeSince and ramp(frame - homeSince, { 0, HOME_FADE }) or 0)
-    local tartarusOn = s == "idle" and screen ~= "newgame" and not keyboardUp and not clockUp and tartarus.active()
+    local inTartarus = s == "idle" and screen ~= "newgame" and not keyboardUp and not clockUp and tartarus.active()
+    local battleOn = inTartarus and battle.active()
+    if battleOn then
+        battleSince = battleSince or frame
+        battle.update(publish, frame)
+    elseif battleSince then
+        battleSince = nil
+        battle.reset()
+    end
+    publish("bt_on", battleOn and 1 or 0)
+    publish("bt_op", battleSince and ramp(frame - battleSince, { 0, HOME_FADE }) or 0)
+    local tartarusOn = inTartarus and not battleOn
     if tartarusOn then
         tartarusSince = tartarusSince or frame
         tartarus.update(publish, frame)

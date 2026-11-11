@@ -30,6 +30,11 @@
     "sl_card5": { "state": 1 }, "sl_name_s5": { "state": 1 },
     "sl_card6": { "state": 1 }, "sl_name_s6": { "state": 1 },
     "home_on": { "state": 0 }, "home_op": { "state": 0 }, "home_view": { "state": 0 }, "female": { "state": 0 },
+    "bt_on": { "state": 0 }, "bt_op": { "state": 0 }, "b_page": { "state": 0 }, "b_n": { "state": 0 }, "b_pick": { "state": -1 },
+    "b_known": { "state": 0 }, "b_card": { "state": 0 }, "b_name_s": { "state": 1 }, "b_hpf": { "state": 0 }, "b_pn": { "state": 0 },
+    "b_a0": { "state": "?" }, "b_a1": { "state": "?" }, "b_a2": { "state": "?" }, "b_a3": { "state": "?" }, "b_a4": { "state": "?" },
+    "b_a5": { "state": "?" }, "b_a6": { "state": "?" }, "b_a7": { "state": "?" }, "b_a8": { "state": "?" },
+    "b_face0": { "state": 1 }, "b_face1": { "state": 2 }, "b_face2": { "state": 2 }, "b_face3": { "state": 2 },
     "tt_on": { "state": 0 }, "tt_op": { "state": 0 }, "t_block": { "state": "" }, "t_floor": { "state": "" }, "t_floor_x": { "state": 300 },
     "t_map": { "state": "[]" }, "t_shadows": { "state": "[]" }, "t_marks": { "state": "[]" }, "t_here": { "state": 0 }, "t_px": { "state": 0 }, "t_py": { "state": 0 }, "t_ang": { "state": 0 },
     "t_n": { "state": 0 }, "t_sel": { "state": -1 }, "t_d_pid": { "state": 1 }, "t_d_pname_s": { "state": 1 }, "t_d_tac_on": { "state": 0 },
@@ -503,6 +508,147 @@
                 { "type": "shape", "rect": [412, 0, 60, 60], "antialias": true, "shapes": [ { "kind": "polygon", "points": [[22, 16], [40, 30], [22, 44]], "fill": "#F5B630" } ] },
               ] },
             ] },
+          ] },
+        ] },
+        // ---- Battles in Tartarus (scripts/battle.lua), in place of the Tartarus screen: pages in the camp menu's
+        // design (gungnir/notes/p3p-menu-design.md) under its gold header, whose arrows cycle them. ANALYSIS: the
+        // Shadows being fought, the one picked shown as the Persona page shows a Persona, its affinities once
+        // analysed. PERSONA: the protagonist's Persona, standing on the screen's bottom edge. PARTY: the party and
+        // their tactics. His colours are the menu's blues, hers its pinks and maroon. Art from
+        // gungnir/tools/p3p_battle.py.
+        { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "bt_on", "opacity": "bt_op", "children": [
+          { "type": "group", "repeat": "2", "repeat_var": "g", "rect": [0, 0, 1240, 1080], "visible": "female == {g}", "children": [
+            { "type": "rect", "rect": [0, 0, 1240, 1080], "bg": "#2B96FD", "visible": "{g} == 0" },
+            { "type": "image", "rect": [0, 0, 1240, 1080], "src": "assets/game/bt_bg_1.png", "fill": "stretch", "visible": "{g} == 1" },
+            { "type": "rect", "rect": [0, 0, 1240, 226], "bg": "{g} ? '#6B010A' : '#003A5C'" },
+            // ANALYSIS.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 0", "children": [
+              // Its arcana card (once analysed) top right, over the band.
+              { "type": "image", "rect": [864, 100, 352, 440], "src": "assets/game/card_{b_card}.png", "visible": "b_known && b_card > 0" },
+              { "type": "group", "rect": [864, 100, 352, 440], "visible": "!b_known", "children": [
+                { "type": "rect", "rect": [0, 0, 352, 440], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 16, "border": 10, "border_color": "{g} ? '#4A0007' : '#002B45'" },
+                { "type": "label", "rect": [0, 170, 352, 100], "text": "?", "font": "assets/game/bt_font_ink{g}.json", "size": 150, "text_align": "center" },
+              ] },
+              // Affinities: the physical three, a gap, the six magic ones; their marks once analysed.
+              { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["44 + 88 * {a} + ({a} >= 3 ? 18 : 0)", 92, 78, 110], "children": [
+                { "type": "rect", "rect": [0, 0, 78, 54], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
+                { "type": "image", "rect": [14, 7, 50, 40], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },
+                { "type": "image", "rect": [15, 73, 48, 30], "fill": "contain", "src": "assets/game/mark_{b_a{a}}.png",
+                  "tint": "b_a{a} == 'Wk' ? ({g} ? '#FFC2DD' : '#9FD0FF') : ({g} ? '#FFBFDB' : '#6AB0FD')", "visible": "b_a{a} != '' && b_a{a} != '?'" },
+                { "type": "rect", "rect": [17, 84, 44, 8], "bg": "{g} ? '#B45F72' : '#5398DB'", "radius": 4, "visible": "b_a{a} == ''" },
+                { "type": "label", "rect": [0, 68, 78, 40], "text": "?", "font": "assets/game/bt_font_label{g}.json", "size": 44, "text_align": "center", "visible": "b_a{a} == '?'" },
+              ] },
+              // Name, level and arcana in the light panel, as the Persona page has a Persona's.
+              { "type": "rect", "rect": [44, 262, 756, 150], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
+              { "type": "rect", "rect": [72, 312, 700, 10], "bg": "{g} ? '#FFE3F0' : '#75DEF6'", "radius": 5 },
+              { "type": "rect", "rect": [72, 387, 700, 10], "bg": "{g} ? '#FFE3F0' : '#75DEF6'", "radius": 5 },
+              { "type": "label", "rect": [96, 266, 60, 40], "text": "LV", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
+              { "type": "label", "rect": [150, 258, 90, 50], "text": "{=b_known ? b_lv : '?'}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "right" },
+              { "type": "label", "rect": [270, 256, 500, 54], "text": "{b_name}", "font": "assets/game/bt_font_ink{g}.json", "size": 54, "text_align": "center", "scale_x": "b_name_s" },
+              { "type": "label", "rect": [222, 334, 400, 50], "text": "{=b_known ? b_arc : '???'}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "center" },
+              { "type": "rect", "rect": [244, 343, 26, 26], "bg": "{g} ? '#FF7399' : '#2B96FD'", "radius": 13 },
+              { "type": "rect", "rect": [574, 343, 26, 26], "bg": "{g} ? '#FF7399' : '#2B96FD'", "radius": 13 },
+              // HP.
+              { "type": "label", "rect": [70, 444, 80, 44], "text": "HP", "font": "assets/game/bt_font_ink{g}.json", "size": 44 },
+              { "type": "rect", "rect": [150, 452, 490, 28], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 14 },
+              { "type": "rect", "rect": [153, 455, "max(22, 484 * b_hpf)", 22], "bg": "#EE9D55", "radius": 11 },
+              { "type": "label", "rect": [650, 441, 140, 50], "text": "{b_hppc}%", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "right" },
+              // The group, the one picked as the selected row; tap one to pick it.
+              { "type": "group", "repeat": "5", "repeat_var": "i", "rect": [0, "520 + 76 * {i}", 800, 64], "visible": "{i} < b_n", "children": [
+                { "type": "rect", "rect": [24, 0, 776, 64], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8, "visible": "b_pick != {i}" },
+                { "type": "rect", "rect": [0, 0, 800, 64], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 8, "visible": "b_pick == {i}" },
+                { "type": "label", "rect": [60, 6, 60, 52], "text": "{b_tag{i}}", "font": "assets/game/bt_font_{=b_pick == {i} ? 'gold' : 'ink'}{g}.json", "size": 52 },
+                { "type": "label", "rect": [120, 9, 380, 46], "text": "{b_e{i}}", "font": "assets/game/{=b_pick == {i} ? 'font_home_white' : 'bt_font_ink{g}'}.json", "size": 46 },
+                { "type": "rect", "rect": [520, 20, 250, 24], "bg": "b_pick == {i} ? ({g} ? '#8E1E33' : '#0E5A8C') : ({g} ? '#6B010A' : '#003A5C')", "radius": 12 },
+                { "type": "rect", "rect": [523, 23, "max(18, 244 * b_hpf{i})", 18], "bg": "#EE9D55", "radius": 9 },
+                { "type": "rect", "rect": [0, 0, 800, 64], "on_tap": { "call": "tap_bt_enemy", "args": ["{i}"] } },
+              ] },
+            ] },
+            // PERSONA.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 1", "children": [
+              // Standing on the bottom edge, cut off by it, its flat light copy offset behind it.
+              { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{t_d_pid}.png", "tint": "{g} ? '#FF9BC8' : '#4FA3FD'" },
+              { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{t_d_pid}.png" },
+              { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["44 + 88 * {a} + ({a} >= 3 ? 18 : 0)", 92, 78, 110], "children": [
+                { "type": "rect", "rect": [0, 0, 78, 54], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
+                { "type": "image", "rect": [14, 7, 50, 40], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },
+                { "type": "image", "rect": [15, 73, 48, 30], "fill": "contain", "src": "assets/game/mark_{t_d_a{a}}.png",
+                  "tint": "t_d_a{a} == 'Wk' ? ({g} ? '#FFC2DD' : '#9FD0FF') : ({g} ? '#FFBFDB' : '#6AB0FD')", "visible": "t_d_a{a} != ''" },
+                { "type": "rect", "rect": [17, 84, 44, 8], "bg": "{g} ? '#B45F72' : '#5398DB'", "radius": 4, "visible": "t_d_a{a} == ''" },
+              ] },
+              // Stats: the navy tab down the left, each value and its bar.
+              { "type": "rect", "rect": [-20, 238, 124, 266], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 10 },
+              { "type": "group", "repeat": "5", "repeat_var": "s", "rect": [0, "254 + 46 * {s}", 700, 46], "children": [
+                { "type": "label", "rect": [20, 1, 66, 44], "text": "{=({s} == 0) ? 'St' : (({s} == 1) ? 'Ma' : (({s} == 2) ? 'En' : (({s} == 3) ? 'Ag' : 'Lu')))}", "font": "assets/game/bt_font_label{g}.json", "size": 44, "text_align": "right" },
+                { "type": "label", "rect": [110, -1, 74, 48], "text": "{t_d_s{s}}", "font": "assets/game/bt_font_ink{g}.json", "size": 48, "text_align": "right" },
+                { "type": "rect", "rect": [198, 10, 442, 26], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 13 },
+                { "type": "rect", "rect": [201, 13, "max(20, 436 * t_d_sf{s})", 20], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
+              ] },
+              // Level, name and arcana.
+              { "type": "rect", "rect": [44, 512, 656, 148], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
+              { "type": "rect", "rect": [72, 561, 600, 10], "bg": "{g} ? '#FFE3F0' : '#75DEF6'", "radius": 5 },
+              { "type": "rect", "rect": [72, 635, 600, 10], "bg": "{g} ? '#FFE3F0' : '#75DEF6'", "radius": 5 },
+              { "type": "label", "rect": [96, 515, 60, 40], "text": "LV", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
+              { "type": "label", "rect": [150, 507, 90, 50], "text": "{t_d_plv}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "right" },
+              { "type": "label", "rect": [250, 506, 420, 54], "text": "{t_d_pname}", "font": "assets/game/bt_font_ink{g}.json", "size": 54, "text_align": "center" },
+              { "type": "label", "rect": [222, 582, 300, 50], "text": "{t_d_arc}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "center" },
+              { "type": "rect", "rect": [209, 591, 26, 26], "bg": "{g} ? '#FF7399' : '#2B96FD'", "radius": 13 },
+              { "type": "rect", "rect": [509, 591, 26, 26], "bg": "{g} ? '#FF7399' : '#2B96FD'", "radius": 13 },
+              // NEXT EXP, on its light rule.
+              { "type": "rect", "rect": [60, 700, 630, 12], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 6 },
+              { "type": "label", "rect": [120, 666, 260, 40], "text": "NEXT EXP", "font": "assets/game/bt_font_ink{g}.json", "size": 40 },
+              { "type": "label", "rect": [460, 660, 200, 50], "text": "{t_d_next}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "right" },
+              // The eight skill slots, the left column first.
+              { "type": "group", "repeat": "8", "repeat_var": "k", "rect": ["44 + 396 * floor({k} / 4)", "736 + 66 * ({k} % 4)", 380, 58], "children": [
+                { "type": "rect", "rect": [0, 0, 380, 58], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 6 },
+                { "type": "label", "rect": [0, 4, 380, 50], "text": "{t_d_sk{k}}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "center" },
+              ] },
+            ] },
+            // PARTY.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 2", "children": [
+              // The protagonist as the flat figure SYSTEM and S.LINK show, head just under the band.
+              { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{b_face0}.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+              // Where the party is, on the band, as the Tartarus screen has it.
+              { "type": "label", "rect": [28, 110, 1000, 70], "text": "{t_block}", "font": "assets/game/bt_font_gold{g}.json", "size": 104, "scale_x": 1.25, "origin": [0, 0.5] },
+              { "type": "label", "rect": ["t_floor_x", 130, 200, 30], "text": "{t_floor}", "font": "assets/game/font_home_white.json", "size": 52 },
+              { "type": "group", "repeat": "4", "repeat_var": "i", "rect": [0, "250 + 190 * {i}", 1240, 176], "visible": "{i} < b_pn", "children": [
+                { "type": "rect", "rect": [24, 0, 776, 176], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
+                { "type": "image", "rect": [30, 8, 160, 160], "src": "assets/game/face_{b_face{i}}.png" },
+                { "type": "label", "rect": [210, 12, 380, 52], "text": "{b_pname{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 52 },
+                { "type": "label", "rect": [600, 18, 180, 44], "text": "LV {b_plv{i}}", "font": "assets/game/bt_font_soft{g}.json", "size": 44, "text_align": "right" },
+                { "type": "label", "rect": [210, 74, 60, 40], "text": "HP", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
+                { "type": "rect", "rect": [276, 82, 300, 24], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 12 },
+                { "type": "rect", "rect": [279, 85, "max(18, 294 * b_phpf{i})", 18], "bg": "#EE9D55", "radius": 9 },
+                { "type": "label", "rect": [580, 70, 200, 46], "text": "{b_hp{i}}/{b_mhp{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "text_align": "right" },
+                { "type": "label", "rect": [210, 122, 60, 40], "text": "SP", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
+                { "type": "rect", "rect": [276, 130, 300, 24], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 12 },
+                { "type": "rect", "rect": [279, 133, "max(18, 294 * b_pspf{i})", 18], "bg": "#6F58D6", "radius": 9 },
+                { "type": "label", "rect": [580, 118, 200, 46], "text": "{b_sp{i}}/{b_msp{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "text_align": "right" },
+                // Their tactics, as EQUIP shows a slot's setting: gold on navy, the arrows step it.
+                { "type": "group", "rect": [824, 52, 392, 72], "visible": "b_tac_on{i}", "children": [
+                  { "type": "rect", "rect": [0, 0, 392, 72], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 8 },
+                  { "type": "label", "rect": [52, 16, 288, 40], "text": "{b_tac{i}}", "font": "assets/game/bt_font_gold{g}.json", "size": 40, "text_align": "center" },
+                  { "type": "image", "rect": [14, 20, 36, 32], "src": "assets/game/bt_arrow_l.png", "fill": "stretch", "tint": "{g} ? '#FFDE00' : '#FFC348'" },
+                  { "type": "image", "rect": [342, 20, 36, 32], "src": "assets/game/bt_arrow_r.png", "fill": "stretch", "tint": "{g} ? '#FFDE00' : '#FFC348'" },
+                  { "type": "rect", "rect": [0, 0, 196, 72], "on_tap": { "call": "tap_bt_tactic", "args": ["{i}", -1] } },
+                  { "type": "rect", "rect": [196, 0, 196, 72], "on_tap": { "call": "tap_bt_tactic", "args": ["{i}", 1] } },
+                ] },
+              ] },
+            ] },
+            // The header: the gold band, the page's title in navy on its bottom edge, its top cut off by the
+            // screen, and the arrows, which cycle the pages.
+            { "type": "rect", "rect": [0, 0, 1240, 72], "bg": "{g} ? '#FFDE00' : '#FFC348'" },
+            { "type": "image", "rect": [197, -11, 846, 86], "src": "assets/game/bt_title_analysis.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page == 0" },
+            { "type": "image", "rect": [204, -11, 832, 86], "src": "assets/game/bt_title_persona.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page == 1" },
+            { "type": "image", "rect": [320, -11, 599, 86], "src": "assets/game/bt_title_party.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page == 2" },
+            { "type": "image", "rect": [56, 5, 69, 62], "src": "assets/game/bt_arrow_l.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+            { "type": "image", "rect": [1115, 5, 69, 62], "src": "assets/game/bt_arrow_r.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+            { "type": "rect", "rect": [0, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [-1] } },
+            { "type": "rect", "rect": [980, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [1] } },
+            // The help line.
+            { "type": "rect", "rect": [26, 1028, 16, 16], "bg": "{g} ? '#6B010A' : '#003A5C'" },
+            { "type": "label", "rect": [62, 1014, 900, 44], "font": "assets/game/bt_font_ink{g}.json", "size": 44,
+              "text": "{=b_page == 0 ? 'Tap a Shadow to look at it.' : (b_page == 1 ? 'Tap an arrow to turn the page.' : 'Tap the arrows by a tactic to change it.')}" },
           ] },
         ] },
         // ---- The name keyboard (scripts/keyboard.lua), here instead of on the game's screen: the game's own, at 4x

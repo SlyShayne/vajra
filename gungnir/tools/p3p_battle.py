@@ -1,0 +1,272 @@
+"""Builds the slyshayne.p3p pack's battle pages' art from the game's PSP_GAME/USRDIR/umd0.cpk:
+
+    python -I gungnir/tools/p3p_battle.py gungnir/packs/slyshayne.p3p/assets/game umd0.cpk
+
+The pages copy the camp menu's detail pages (gungnir/notes/p3p-menu-design.md); their art is the camp menu's own
+sprite, data/init_free.bin's init/camp.bin, c_main_01.spr.
+
+- bt_title_<word>.png: the pages' titles in the camp menu's heavy italic, white (tinted when drawn), HEIGHT px
+  tall. PERSONA is the game's own; the others are spelt from letters cut out of its titles (there's no B F G H J
+  Q V W X Z among them).
+- bt_arrow_l.png, bt_arrow_r.png: the header's outlined arrows, white.
+- bt_aff_<k>.png: the affinities' icons (Sl St Pi Fi Ic El Wi Li Da), white, rebuilt smooth as the titles are.
+- pf_<id>.png: each Persona's whole picture from data/camp/persona/pst_<id>.tmx, as the Persona page shows it,
+  trimmed and set square with its feet on the bottom edge, so it can stand on the screen's.
+- bt_hero_<1|99>.png: the protagonists' camp pictures (data/init_2.bin and init_2F.bin, camp/bustup/c_chaNNa.tmx),
+  as a flat white silhouette (tinted when drawn), trimmed and set square with the head at the top.
+- bt_bg_1.png: her pages' background, the pink the camp menu shades to magenta towards the bottom right (his is
+  flat blue).
+- bt_font_<role><0|1>.png and .json: the pack's body font (font_home_white, from p3p_home.py, which has to have
+  run first) in the pages' text colours, him 0 and her 1 (FONTS).
+
+The sprites are tiny (PERSONA is 24 px tall), so the titles are rebuilt at CUT_H px: blown up, smoothed over
+about a source pixel and cut back to a hard edge, which turns the pixel steps into curves. Needs Pillow.
+"""
+import json
+import os
+import re
+import struct
+import sys
+
+from PIL import Image, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import p3p_home as H
+import p3p_tartarus as T
+
+HEIGHT = 86        # the titles' ink, top to bottom, on the 1080 px screen (the game's PERSONA is about 750 wide)
+ARROW = 62         # the arrows' height
+SLANT = 0.33       # the titles' italic: x shift per px of height
+CUT_H = 320        # letters are cut and cleaned this tall
+PAGES = ["ANALYSIS", "PERSONA", "PARTY"]
+# The big titles, by sprite index, and the letters they spell.
+WORDS = {204: "PERSONA", 9: "MAIN", 275: "ITEM", 297: "SKILL", 317: "SYSTEM", 302: "STATUS", 406: "CALENDAR",
+         520: "ADVANTAGE!!"}
+# Where each letter is cut from: (title sprite, the letter's place in it); checked by eye.
+LETTERS = {"P": (204, 0), "E": (204, 1), "R": (204, 2), "S": (204, 3), "O": (204, 4), "N": (204, 5), "A": (204, 6),
+           "M": (9, 0), "I": (9, 2), "T": (275, 1), "K": (297, 1), "L": (297, 3), "U": (302, 3), "Y": (317, 1),
+           "C": (406, 0), "D": (520, 1)}
+ARROW_SPRITE = 206
+# The affinities' icons, in the order the Persona page shows them (Sl St Pi Fi Ic El Wi Li Da), and their height.
+AFFINITY_SPRITES = [223, 224, 225, 226, 227, 228, 229, 230, 231]
+ICON = 40
+# The pages' text colours, his and hers, measured on the camp menu's Persona page with each protagonist: ink on
+# the light panels and the background, softer labels on them, labels on the navy band, and gold.
+FONTS = {"ink": ("#003A5C", "#6B010A"), "soft": ("#2A6CA8", "#A23A52"), "label": ("#5398DB", "#B45F72"),
+         "gold": ("#FFC348", "#FFDE00")}
+# Her background's blue channel over the screen (red and green stay 0xFF, 0x75): 0x96 at the top left, rising
+# to the right and faster downwards, as sampled on her Persona page (1920 wide there).
+HER_BG = (0x96, 0.03 * 1920 / 1240, 0.085)
+SCREEN = (1240, 1080)
+
+
+def fonts(dst):
+    src = os.path.join(dst, "font_home_white.json")
+    meta = json.load(open(src))
+    sheet = Image.open(os.path.join(dst, os.path.basename(meta["sheet"]))).convert("RGBA")
+    for role, colours in FONTS.items():
+        for g, colour in enumerate(colours):
+            tinted = Image.new("RGBA", sheet.size, colour)
+            tinted.putalpha(sheet.getchannel("A"))
+            name = "bt_font_%s%d" % (role, g)
+            tinted.save(os.path.join(dst, name + ".png"))
+            m = dict(meta, sheet=os.path.dirname(meta["sheet"]) + "/" + name + ".png")
+            with open(os.path.join(dst, name + ".json"), "w") as f:
+                json.dump(m, f, indent=1)
+
+
+def her_background(dst):
+    w, h = SCREEN
+    b0, bx, by = HER_BG
+    blue = Image.new("L", (w, h))
+    blue.putdata([min(255, round(b0 + bx * x + by * y)) for y in range(h) for x in range(w)])
+    Image.merge("RGB", (Image.new("L", (w, h), 0xFF), Image.new("L", (w, h), 0x75), blue)).save(
+        os.path.join(dst, "bt_bg_1.png"))
+
+
+def sprites(s):
+    """An SPR0 file's pictures and its sprites' (picture, rectangle). The 8 bytes before the magic belong to it: u16
+    flags, u16 id, u32 0, SPR0, u32 header size, u32 file size, u16 pictures, u16 sprites, u32 picture table, u32
+    sprite table; each table holds (u32 0, u32 offset). A sprite is 128 bytes, its picture at +0x14 and x1, y1, x2,
+    y2 at +0x54."""
+    _, _, _, magic, _, _, tc, sc, to, so = struct.unpack_from("<HHI4sIIHHII", s, 0)
+    assert magic == b"SPR0"
+    pics = [H.tmx(s[struct.unpack_from("<II", s, to + 8 * k)[1]:]) for k in range(tc)]
+    out = []
+    for k in range(sc):
+        o = struct.unpack_from("<II", s, so + 8 * k)[1]
+        out.append((struct.unpack_from("<I", s, o + 0x14)[0], struct.unpack_from("<4I", s, o + 0x54)))
+    return pics, out
+
+
+def fit(im, h):
+    return im.resize((max(1, round(im.width * h / im.height)), h), Image.LANCZOS)
+
+
+def unshear(im, k):
+    h = im.height
+    return im.transform((im.width, h), Image.AFFINE, (1, -k, k * h, 0, 1, 0), Image.BICUBIC)
+
+
+def shear(im, k):
+    h = im.height
+    return im.transform((im.width + round(k * h), h), Image.AFFINE, (1, k, -k * h, 0, 1, 0), Image.BICUBIC)
+
+
+def clean(im, blur, edge=0.5):
+    """White, with a hard smooth edge: the alpha blurred and re-thresholded steeply at edge (lower is bolder)."""
+    a = im.getchannel("A").filter(ImageFilter.GaussianBlur(blur))
+    t = edge * 255
+    a = a.point(lambda v: 0 if v < t - 24 else 255 if v > t + 24 else round((v - t + 24) * 255 / 48))
+    out = Image.new("RGBA", im.size, "white")
+    out.putalpha(a)
+    return out
+
+
+def ink(im):
+    a = im.getchannel("A").point(lambda v: 1 if v > 80 else 0)
+    w, h = a.size
+    px = a.load()
+    return [sum(px[x, y] for y in range(h)) for x in range(w)]
+
+
+def split(im, n):
+    """Cuts an upright word into n letters at its emptiest columns, no two cuts closer than a fifth of its height."""
+    cols = ink(im)
+    w, h = im.width, im.height
+    cuts = []
+    for x in sorted(range(2, w - 2), key=lambda x: (cols[x], abs(x - w / 2))):
+        if len(cuts) == n - 1:
+            break
+        if all(abs(x - c) > h * 0.2 for c in cuts) and h * 0.15 < x < w - h * 0.15:
+            cuts.append(x)
+    edges = [0] + sorted(cuts) + [w]
+    return [(edges[i], edges[i + 1]) for i in range(n)]
+
+
+def stem(g):
+    """A letter's typical stroke width over its height: the median run of ink along its rows."""
+    a = g.getchannel("A").point(lambda v: 1 if v > 127 else 0)
+    w, h = a.size
+    px = a.load()
+    runs = []
+    for y in range(h // 5, h - h // 5, max(1, h // 40)):
+        n = 0
+        for x in range(w):
+            if px[x, y]:
+                n += 1
+            elif n:
+                runs.append(n)
+                n = 0
+        if n:
+            runs.append(n)
+    runs.sort()
+    return runs[len(runs) // 2] / h if runs else 0
+
+
+def letters(cut):
+    """The letters, upright, white, CUT_H tall from the cap's top to the baseline, and the gap PERSONA has."""
+    words = {}
+    for i in set(i for i, _ in LETTERS.values()):
+        im = cut(i)
+        im = im.crop(im.getbbox())
+        z = CUT_H / im.height
+        # Blown up before un-slanting, so the shear doesn't smear the few source pixels.
+        big = im.resize((round(im.width * z), CUT_H), Image.BICUBIC)
+        up = clean(unshear(big, SLANT), 0.45 * z)
+        words[i] = (up, split(up, len(WORDS[i])))
+    lib = {}
+    for ch, (i, k) in LETTERS.items():
+        up, segs = words[i]
+        x0, x1 = segs[k]
+        g = up.crop((x0, 0, x1, CUT_H))
+        cols = [x for x, v in enumerate(ink(g)) if v > CUT_H // 25]  # drops slivers of the neighbours
+        g = g.crop((cols[0], 0, cols[-1] + 1, CUT_H))
+        bb = g.getbbox()
+        lib[ch] = fit(g.crop((0, bb[1], g.width, bb[3])), CUT_H)
+    # Letters from other titles are a little heavier or lighter: bring each to PERSONA's weight.
+    want = sorted(stem(lib[c]) for c in "PERSONA")[3]
+    for ch, g in lib.items():
+        s = stem(g)
+        if s and abs(s - want) > 0.01:
+            r = CUT_H / 40
+            edge = min(0.85, max(0.15, 0.5 + (s - want) * CUT_H / (2 * r) * 0.5))
+            lib[ch] = clean(g, r, edge)
+    up, segs = words[204]
+    boxes = []
+    for x0, x1 in segs:
+        bb = up.crop((x0, 0, x1, CUT_H)).getbbox()
+        boxes.append((x0 + bb[0], x0 + bb[2]))
+    gaps = sorted(boxes[k + 1][0] - boxes[k][1] for k in range(len(boxes) - 1))
+    return lib, gaps[len(gaps) // 2]
+
+
+def title(lib, gap, word):
+    parts = [lib[c] for c in word]
+    out = Image.new("RGBA", (sum(p.width for p in parts) + gap * (len(parts) - 1), CUT_H))
+    x = 0
+    for p in parts:
+        out.alpha_composite(p, (x, 0))
+        x += p.width + gap
+    # Slanted at the cut's size, then brought down once, so the edges stay clean.
+    return fit(shear(out, SLANT), HEIGHT)
+
+
+def main(dst, cpk):
+    idx = H.cpk_index(cpk)
+    os.makedirs(dst, exist_ok=True)
+    fonts(dst)
+    her_background(dst)
+    free = T.pac(H.cpk_read(cpk, idx["data/init_free.bin"]))
+    camp = free["init/camp.bin"]
+    m = re.search(rb"c_main_01\.spr\0", camp)
+    pics, rects = sprites(camp[camp.find(b"SPR0", m.start()) - 8:])
+
+    def cut(i):
+        t, (x1, y1, x2, y2) = rects[i]
+        return pics[t].crop((x1, y1, x2, y2)).convert("RGBA")
+
+    lib, gap = letters(cut)
+    for word in PAGES:
+        title(lib, gap, word).save(os.path.join(dst, "bt_title_%s.png" % word.lower()))
+    for k, i in enumerate(AFFINITY_SPRITES):
+        # Their inner lines are half-transparent pixels, which a hard edge would lose: scaled smoothly instead.
+        icon = cut(i)
+        icon = icon.crop(icon.getbbox())
+        out = Image.new("RGBA", icon.size, "white")
+        out.putalpha(icon.getchannel("A"))
+        fit(out.resize((icon.width * 8, icon.height * 8), Image.BICUBIC), ICON).save(
+            os.path.join(dst, "bt_aff_%d.png" % k))
+    arrow = cut(ARROW_SPRITE)
+    arrow = arrow.crop(arrow.getbbox())
+    z = 4 * ARROW / arrow.height
+    big = clean(arrow.resize((round(arrow.width * z), 4 * ARROW), Image.BICUBIC), 0.45 * z)
+    arrow = fit(big, ARROW)
+    arrow.save(os.path.join(dst, "bt_arrow_l.png"))
+    arrow.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(dst, "bt_arrow_r.png"))
+    for pid in range(1, 256):
+        e = idx.get("data/camp/persona/pst_%03X.tmx" % pid)
+        if e:
+            im = H.cleaned(H.tmx(H.cpk_read(cpk, e)))
+            im = im.crop(im.getbbox())
+            side = max(im.size)
+            sq = Image.new("RGBA", (side, side))
+            sq.alpha_composite(im, ((side - im.width) // 2, side - im.height))
+            sq.save(os.path.join(dst, "pf_%d.png" % pid))
+    for ch, (bundle, name) in {1: ("data/init_2.bin", "c_cha01a"), 99: ("data/init_2F.bin", "c_cha99a")}.items():
+        pic = T.pac(H.cpk_read(cpk, idx[bundle]))["camp/bustup/%s.tmx" % name]
+        im = H.cleaned(H.tmx(pic))
+        flat = Image.new("RGBA", im.size, "white")
+        flat.putalpha(im.getchannel("A").point(lambda v: 255 if v > 60 else 0).filter(ImageFilter.GaussianBlur(0.6)))
+        # Trimmed and set square, the head at the top and the figure centred, so it can hang from a fixed point.
+        flat = flat.crop(flat.getbbox())
+        side = max(flat.size)
+        sq = Image.new("RGBA", (side, side))
+        sq.alpha_composite(flat, ((side - flat.width) // 2, 0))
+        sq.save(os.path.join(dst, "bt_hero_%d.png" % ch))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    main(*sys.argv[1:])

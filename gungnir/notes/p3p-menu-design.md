@@ -30,14 +30,24 @@ Sprites worth knowing (index in `c_main_01.spr`):
 
 ## Colours
 
-| Use | Colour |
-|---|---|
-| Header band, gold accents | #FFC348 |
-| Navy (title ink, bands, selection bars, bar tracks) | #003A5C |
-| Page background | #2B96FD (#2292FD on the PSP) |
-| Light panels, unselected rows, stat fill | #6AB0FD |
-| Panel underline stripes (HD) | #75DEF6 |
-| HP fill / SP fill | #EE9D55 / #6F58D6 |
+| Use | Him | Her (female protagonist) |
+|---|---|---|
+| Header band, gold accents | #FFC348 | #FFDE00 |
+| Navy (title ink, bands, selection bars, bar tracks) | #003A5C | #6B010A |
+| Page background | #2B96FD (#2292FD on the PSP) | a gradient, below |
+| Light panels, unselected rows, stat fill | #6AB0FD | #FFBFDB |
+| Panel underline stripes (HD) | #75DEF6 | #FFE3F0 |
+| Labels on navy | #5398DB | #B45F72 |
+| Soft labels on light panels | #2A6CA8 | #A23A52 |
+| Icon tint | #2F78C0 | #7A0F22 |
+| Dots, arcana line | #2B96FD | #FF7399 |
+| Character silhouette | #4FA3FD | #FF9BC8 |
+| Wk on navy | #9FD0FF | #FFC2DD |
+| Selected slider track | #0E5A8C | #8E1E33 |
+| HP fill / SP fill | #EE9D55 / #6F58D6 | the same |
+
+Her background runs pink to magenta: R FF, G 75, and B about 0x96 + 0.046x + 0.085y at 1240×1920 (x, y in
+those pixels). Bit 7 of 0x08E68498 picks her palette, and the menu switches live when it's written.
 
 Text is navy on light panels and on the background, and white (or light blue for labels) on navy. A selected row
 is a navy bar; in SYSTEM its text turns gold.

@@ -262,6 +262,25 @@ minimap, Persona screen and battle Tactics menu.
 The party's HP and SP in their records are the field's: in battle the battle keeps its own (Yukari showed 57 there,
 71 in her record).
 
+## Battles
+
+Found on Thebel 2F (US 1.00) from `bt_ref.ppst` (three Merciful Maya), by attacking, letting one die and letting
+Mitsuru's analysis finish, against the game's target bar and analysis panel.
+
+| Address | What |
+|---|---|
+| `0x08C3DD9C` | 0 in a battle (see Tartarus) |
+| Shadow record `+0x730` | The Shadow's group (each of the floor's Shadows has its own, made with the floor): u16 1, u16 how many are alive, u32 a pointer to the first of its enemies, 0x3C apart. An enemy: +0 u16 5, +2 its id (0 once beaten), +4 its id, +6 level, +8 HP, +0xA SP, +0xE 8 once beaten. HP and SP are the battle's own, as they fall. `+0x734` points at its entry in the encounter table |
+| task "field event" (data `+0x3C`) | In a battle, the group being fought: the same pointer as the Shadow's `+0x730`. Tasks are in the pool around `0x08F8E000`: a name (char[]) and, 0x38 after it, the task's data |
+| `[0x08C40CEC] + 0x3E * id` | The enemies' stats: +2 arcana (u8, as the Personas' table numbers them: 2 Magician, 3 Priestess), +3 level, +4 max HP, +6 max SP (u16s), +8 St Ma En Ag Lu. Merciful Maya (17) is 3, 3, 50, 21, Cowardly Maya (1) 2, 2, 42, 13, as the analysis panel shows |
+| `[0x08C40CE8] + 34 * id` | The enemies' affinities, laid out as the Personas' (`[0x08C40CD8]`): Merciful Maya 0x1000 Fire (Str), 0x0800 Ice, Elec, Wind (Wk), as the analysis panel shows. Grand Magus has 0x0100 and 0x0200 entries, so null and repel are likely 0x01 and 0x02 in the high byte |
+| `0x08C52C40 + 19 * id` | The enemies' names (0 is "000", 1 Cowardly Maya, 17 Merciful Maya) |
+| `0x08E688E0` | Enemies analysed (bit `id & 7` of byte `id >> 3`): set as Mitsuru's analysis finishes. The game's analysis panel then shows all of the enemy's affinities |
+
+The party's HP and SP in battle are their records' (`0x08E63BF0` him, `0x08E68BB8 + 0x118 * (ch - 2)`), live: his
+fell from 83 to 69 as a Maya hit him. Who is acting, and the turn order, weren't found in the state (only in the draw
+lists).
+
 ## Draw lists (not state)
 
 `0x08D60000`–`0x08D80000` and its double buffer `0x08DB0000`–`0x08DD0000` hold the game's per-frame
