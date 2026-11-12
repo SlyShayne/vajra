@@ -87,7 +87,9 @@ SCREEN = (1240, 1080)
 RESULT_WORDS = [("result", 1, 100), ("status", 2, 60)]
 RESULT_STAR, STAR_H = 26, 40
 TYPE_FONT, TYPE_WIDE = "C:/Windows/Fonts/ariblk.ttf", 1.4
-RESULT_TYPESET = [("expsmall", "EXP", 26), ("plv", "PLv", 26), ("exp", "EXP", 48), ("expmid", "EXP", 44)]
+# (name, text, cap height, slant): the band's EXP stands upright, as the game's does.
+RESULT_TYPESET = [("expsmall", "EXP", 26, SLANT), ("plv", "PLv", 26, SLANT), ("exp", "EXP", 48, 0.0),
+                  ("expmid", "EXP", 44, SLANT)]
 CAPTION_FONT, CAPTION_H = "C:/Windows/Fonts/arialbd.ttf", 15
 CAPTION = ["It is the experience value", "acquired by the battle."]
 BIG_DIGIT_H = 66
@@ -352,8 +354,8 @@ def result_art(dst, cpk, idx):
 
     for name, i, h in RESULT_WORDS:
         bigger(cut(i), h).save(os.path.join(dst, "bt_res_%s.png" % name))
-    for name, text, h in RESULT_TYPESET:
-        typeset(text, h).save(os.path.join(dst, "bt_res_%s.png" % name))
+    for name, text, h, k in RESULT_TYPESET:
+        typeset(text, h, slant=k).save(os.path.join(dst, "bt_res_%s.png" % name))
     # The caption's two lines, in plain bold.
     lines = [typeset(t, CAPTION_H, CAPTION_FONT, 1.0, 0.0, "I") for t in CAPTION]
     gap = round(CAPTION_H * 0.35)

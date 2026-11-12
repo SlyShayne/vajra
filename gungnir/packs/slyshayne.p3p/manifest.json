@@ -684,7 +684,7 @@
                   "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 360 } },
                 { "type": "group", "rect": [1626, 1214, 300, 120], "anim": [{ "track": "x", "from": 80, "to": 0, "ms": 300, "delay": 380, "ease": "out" },
                                                                            { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 380 }], "children": [
-                  { "type": "image", "rect": [0, 0, 208, 50], "src": "assets/game/bt_res_exp.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
+                  { "type": "image", "rect": [0, 0, 197, 50], "src": "assets/game/bt_res_exp.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
                   { "type": "image", "rect": [2, 60, 242, 39], "src": "assets/game/bt_res_caption.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
                 ] },
               ] },
