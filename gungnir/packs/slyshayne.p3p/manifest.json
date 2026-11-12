@@ -580,8 +580,8 @@
               { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, -226, 1240, 1080], "opacity": "{s} == 0 || b_vturn > 0 ? 1 : 0",
                 "anim": { "track": "x", "restart_on": "b_vturn", "ms": 320, "ease": "in_out_quad",
                           "from": "{s} == 0 ? (b_vturn > 0 ? 1480 * b_vdir : 0) : 0", "to": "{s} == 0 ? 0 : -1480 * b_vdir" }, "children": [
-                { "type": "image", "rect": [400, 170, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_c{g}.png" },
-                { "type": "image", "rect": [440, 140, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_{g}.png",
+                { "type": "image", "rect": [400, 250, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_c{g}.png" },
+                { "type": "image", "rect": [440, 220, 1000, 1000], "src": "assets/game/pf_{=({s}) == 0 ? b_pf : b_pfprev}_{g}.png",
                   "anim": { "track": "x", "from": 160, "to": 0, "ms": 270, "ease": "out" } },
               ] },
               ] },
