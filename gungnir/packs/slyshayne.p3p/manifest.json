@@ -666,7 +666,7 @@
               ] },
             ] },
             // RESULTS, from the victory poses to the battle's end, laid out as the game's RESULT screen (its words and
-            // digits, assets/game/bt_res_* and bt_font_r*): the navy corner and the light band across it carrying
+            // digits, assets/game/bt_res_* and bt_font_r*, the small print typeset to match): the navy corner and the light band across it carrying
             // RESULT and EXP, the EXP won on the rule across the middle, and under STATUS the party and the
             // protagonist's Persona, each with what they got and a rule that fills to where it takes them (from
             // empty on a level up, which the star marks). The band's group is turned about the screen's point
@@ -684,8 +684,8 @@
                   "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 360 } },
                 { "type": "group", "rect": [1626, 1214, 300, 120], "anim": [{ "track": "x", "from": 80, "to": 0, "ms": 300, "delay": 380, "ease": "out" },
                                                                            { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 380 }], "children": [
-                  { "type": "image", "rect": [0, 0, 208, 52], "src": "assets/game/bt_res_exp.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
-                  { "type": "image", "rect": [2, 60, 258, 40], "src": "assets/game/bt_res_caption.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
+                  { "type": "image", "rect": [0, 0, 208, 50], "src": "assets/game/bt_res_exp.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
+                  { "type": "image", "rect": [2, 60, 242, 39], "src": "assets/game/bt_res_caption.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
                 ] },
               ] },
               // The EXP won, on the rule.
@@ -693,8 +693,8 @@
                 "anim": { "track": "scale_x", "from": 0, "to": 1, "ms": 400, "delay": 300, "ease": "out" }, "origin": [0, 0.5] },
               { "type": "group", "rect": [0, 0, 1240, 1080], "anim": [{ "track": "x", "from": 160, "to": 0, "ms": 320, "delay": 480, "ease": "out" },
                                                                     { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 480 }], "children": [
-                { "type": "image", "repeat": "4", "repeat_var": "k", "rect": ["904 - 100 * (r_gn - {k})", 438, 118, 76], "src": "assets/game/bt_res_d{r_gd{k}}.png", "visible": "{k} < r_gn" },
-                { "type": "image", "rect": [930, 452, 252, 56], "src": "assets/game/bt_res_expsmall.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+                { "type": "image", "repeat": "4", "repeat_var": "k", "rect": ["842 - 80 * (r_gn - 1 - {k})", 442, 93, 68], "src": "assets/game/bt_res_d{r_gd{k}}.png", "visible": "{k} < r_gn" },
+                { "type": "image", "rect": [944, 462, 190, 46], "src": "assets/game/bt_res_expmid.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
               ] },
               // STATUS, and a row each.
               { "type": "image", "rect": [725, 572, 495, 60], "src": "assets/game/bt_res_status.png", "tint": "{g} ? '#6B010A' : '#003A5C'",
@@ -702,16 +702,16 @@
               { "type": "group", "repeat": "5", "repeat_var": "i", "rect": [420, "656 + 84 * ({i} == 4 ? r_n : {i})", 800, 76], "visible": "{i} < r_n || {i} == 4",
                 "anim": [{ "track": "x", "from": 300, "to": 0, "ms": 320, "delay": "640 + 80 * {i}", "ease": "out" },
                          { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": "640 + 80 * {i}" }], "children": [
-                { "type": "image", "rect": [0, 24, 112, 30], "src": "assets/game/bt_res_plv.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "{i} < 4" },
+                { "type": "image", "rect": [0, 24, 104, 28], "src": "assets/game/bt_res_plv.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "{i} < 4" },
                 { "type": "label", "rect": [40, 12, 80, 46], "text": "Lv", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "visible": "{i} == 4" },
-                { "type": "label", "rect": [124, 16, 110, 38], "text": "{r_lv{i}}", "font": "assets/game/bt_font_rink{g}.json", "size": 38 },
+                { "type": "label", "rect": [124, 18, 110, 36], "text": "{r_lv{i}}", "font": "assets/game/bt_font_rink{g}.json", "size": 36 },
                 { "type": "image", "rect": [234, 10, 42, 40], "src": "assets/game/bt_res_star.png", "tint": "{g} ? '#FFDE00' : '#FFF36A'", "visible": "r_up{i} == 1",
                   "anim": [{ "track": "opacity", "from": 0, "to": 1, "ms": 160, "delay": "1500 + 80 * {i}" },
                            { "track": "scale", "from": 2, "to": 1, "ms": 300, "delay": "1500 + 80 * {i}", "ease": "out" },
                            { "track": "rotate", "from": -90, "to": 0, "ms": 300, "delay": "1500 + 80 * {i}", "ease": "out" }] },
                 { "type": "label", "rect": [290, 10, 300, 52], "text": "{r_name{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 48 },
-                { "type": "label", "rect": [560, 18, 116, 36], "text": "{r_got{i}}", "font": "assets/game/bt_font_rgain.json", "size": 36, "text_align": "right" },
-                { "type": "image", "rect": [686, 24, 108, 24], "src": "assets/game/bt_res_expsmall.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+                { "type": "label", "rect": [560, 20, 116, 34], "text": "{r_got{i}}", "font": "assets/game/bt_font_rgain.json", "size": 34, "text_align": "right" },
+                { "type": "image", "rect": [686, 24, 113, 28], "src": "assets/game/bt_res_expsmall.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
                 { "type": "rect", "rect": [0, 68, 800, 4], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'" },
                 { "type": "rect", "rect": [0, 68, "max(4, 800 * r_to{i})", 4], "bg": "#FFFFFF", "origin": [0, 0.5],
                   "anim": { "track": "scale_x", "from": "r_from{i} / r_to{i}", "to": 1, "ms": 700, "delay": "860 + 80 * {i}", "ease": "out" } },

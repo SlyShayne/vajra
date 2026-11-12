@@ -33,7 +33,7 @@ import struct
 import sys
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import p3p_home as H
@@ -78,15 +78,20 @@ ART_AT, ART_COPY_AT, HERO_AT = (440, 140, 1000, 1000), (400, 170, 1000, 1000), (
 ART_COPY = ((0x4F, 0xA3, 0xFD), (0xFF, 0x9B, 0xC8))
 HERO = BAND
 SCREEN = (1240, 1080)
-# The RESULT screen's sprites (result_099.spr): words by (file name, sprite, height on the screen), EXP with its
-# caption (the word the rows above RESULT_EXP_CUT of its ink), and the italic digits 0-9 from RESULT_DIGITS on,
-# made into fonts bt_font_r<name> by DIGIT_FONTS (height, colour: the band's navy and red for the ink; a cell
-# can't be over 64 px, which the digits reach at about 38 tall), into BIG_DIGIT_H pictures bt_res_d<n> (white),
-# and the star.
-RESULT_WORDS = [("result", 1, 100), ("status", 2, 60), ("expsmall", 5, 30), ("plv", 6, 30)]
-RESULT_EXP, RESULT_EXP_CUT, RESULT_EXP_H, RESULT_CAPTION_H = 4, 11, 52, 40
-RESULT_DIGITS, RESULT_STAR, STAR_H, BIG_DIGIT_H = 8, 26, 40, 76
-DIGIT_FONTS = {"gain": (36, "#FFFFFF"), "ink0": (38, "#003A5C"), "ink1": (38, "#6B010A")}
+# The RESULT screen's sprites (result_099.spr): the big words by (file name, sprite, height on the screen), and
+# the star. Its small print (EXP, PLv, the caption and the digits, 10 to 13 px tall there) is too small to blow
+# up: it fills in. It's set instead in TYPE_FONT, widened and slanted to look like it, by (file name, text, cap
+# height); the caption's lines in CAPTION_FONT. The digits are made into fonts bt_font_r<name> by DIGIT_FONTS
+# (cap height, colour: the band's navy and red for the ink; a cell can't be over 64 px) and BIG_DIGIT_H pictures
+# bt_res_d<n> (white).
+RESULT_WORDS = [("result", 1, 100), ("status", 2, 60)]
+RESULT_STAR, STAR_H = 26, 40
+TYPE_FONT, TYPE_WIDE = "C:/Windows/Fonts/ariblk.ttf", 1.4
+RESULT_TYPESET = [("expsmall", "EXP", 26), ("plv", "PLv", 26), ("exp", "EXP", 48), ("expmid", "EXP", 44)]
+CAPTION_FONT, CAPTION_H = "C:/Windows/Fonts/arialbd.ttf", 15
+CAPTION = ["It is the experience value", "acquired by the battle."]
+BIG_DIGIT_H = 66
+DIGIT_FONTS = {"gain": (32, "#FFFFFF"), "ink0": (34, "#003A5C"), "ink1": (34, "#6B010A")}
 
 
 def fonts(dst):
@@ -314,6 +319,27 @@ def bigger(im, h, smooth=False):
     return fit(clean(big, 0.45 * 8), h)
 
 
+def typeset(text, h, font=None, wide=None, slant=SLANT, ref="EXP0"):
+    """Text in white, h px from the top of its capitals to the baseline: by default in TYPE_FONT widened by
+    TYPE_WIDE and slanted as the titles are, the way the RESULT screen's small print looks."""
+    z = 4
+    f = ImageFont.truetype(font or TYPE_FONT, round(h * z * 1.45))
+    top, base = f.getbbox(ref)[1], f.getbbox("E")[3]
+    im = Image.new("L", (int(f.getlength(text)) + 8 * z, base - top + 2 * z), 0)
+    ImageDraw.Draw(im).text((4 * z, z - top), text, font=f, fill=255)
+    im = im.resize((round(im.width * (wide or TYPE_WIDE)), im.height), Image.LANCZOS)
+    k = slant
+    im = im.transform((im.width + round(k * im.height), im.height), Image.AFFINE, (1, k, -k * im.height, 0, 1, 0),
+                      Image.BICUBIC)
+    box = im.getbbox()
+    im = im.crop((box[0], 0, box[2], im.height))
+    s = h / (base - top)
+    im = im.resize((max(1, round(im.width * s)), round(im.height * s)), Image.LANCZOS)
+    out = Image.new("RGBA", im.size, "white")
+    out.putalpha(im)
+    return out
+
+
 def result_art(dst, cpk, idx):
     """The RESULT screen's words and digits (bt_res_*.png, white, and the digits as bt_font_rnum_<colour>), from
     data/battle/result/result_s.bin's simple_s.bin: a count, then named SPR0 files, result_099.spr the first."""
@@ -326,26 +352,30 @@ def result_art(dst, cpk, idx):
 
     for name, i, h in RESULT_WORDS:
         bigger(cut(i), h).save(os.path.join(dst, "bt_res_%s.png" % name))
-    # EXP and its caption are one sprite: the word over the two lines.
-    both = cut(RESULT_EXP)
-    both = both.crop(both.getbbox())
-    bigger(both.crop((0, 0, both.width, RESULT_EXP_CUT)), RESULT_EXP_H).save(os.path.join(dst, "bt_res_exp.png"))
-    bigger(both.crop((0, RESULT_EXP_CUT, both.width, both.height)), RESULT_CAPTION_H, smooth=True).save(
-        os.path.join(dst, "bt_res_caption.png"))
+    for name, text, h in RESULT_TYPESET:
+        typeset(text, h).save(os.path.join(dst, "bt_res_%s.png" % name))
+    # The caption's two lines, in plain bold.
+    lines = [typeset(t, CAPTION_H, CAPTION_FONT, 1.0, 0.0, "I") for t in CAPTION]
+    gap = round(CAPTION_H * 0.35)
+    caption = Image.new("RGBA", (max(im.width for im in lines), sum(im.height for im in lines) + gap))
+    caption.alpha_composite(lines[0], (0, 0))
+    caption.alpha_composite(lines[1], (0, lines[0].height + gap))
+    caption.save(os.path.join(dst, "bt_res_caption.png"))
     bigger(cut(RESULT_STAR), STAR_H).save(os.path.join(dst, "bt_res_star.png"))
     # The EXP won is bigger than a font's cell can be (64 px): a picture for each digit, all as wide.
-    big = [bigger(cut(RESULT_DIGITS + d), BIG_DIGIT_H) for d in range(10)]
+    big = [typeset(str(d), BIG_DIGIT_H) for d in range(10)]
     bw = max(d.width for d in big)
     for d, im in enumerate(big):
-        out = Image.new("RGBA", (bw, BIG_DIGIT_H))
+        out = Image.new("RGBA", (bw, im.height))
         out.alpha_composite(im, ((bw - im.width) // 2, 0))
         out.save(os.path.join(dst, "bt_res_d%d.png" % d))
     # The digits, as fonts (drawn pixel for pixel, so one for each height): a cell each, advancing by their ink
     # less the italic's overhang.
     for name, (h, rgb) in DIGIT_FONTS.items():
-        digits = [bigger(cut(RESULT_DIGITS + d), h) for d in range(10)]
-        cw = max(d.width for d in digits) + 4
-        sheet = Image.new("RGBA", (cw * 11, h))
+        digits = [typeset(str(d), h) for d in range(10)]
+        cw = max(d.width for d in digits) + 2
+        ch = max(d.height for d in digits)
+        sheet = Image.new("RGBA", (cw * 11, ch))
         for d, im in enumerate(digits):
             sheet.alpha_composite(im, (cw * (d + 1), 0))
         tinted = Image.new("RGBA", sheet.size, rgb)
@@ -354,8 +384,8 @@ def result_art(dst, cpk, idx):
         tinted.save(os.path.join(dst, name + ".png"))
         advances = [round(h * 0.5)] + [im.width - round(h * 0.12) for im in digits]
         with open(os.path.join(dst, name + ".json"), "w") as f:
-            json.dump({"sheet": "assets/game/" + name + ".png", "cell": [cw, h], "columns": 11,
-                       "chars": " 0123456789", "advances": advances, "line_h": h, "missing": " "}, f, indent=1)
+            json.dump({"sheet": "assets/game/" + name + ".png", "cell": [cw, ch], "columns": 11,
+                       "chars": " 0123456789", "advances": advances, "line_h": ch, "missing": " "}, f, indent=1)
 
 
 def main(dst, cpk):
