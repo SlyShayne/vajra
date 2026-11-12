@@ -665,43 +665,65 @@
                 ] },
               ] },
             ] },
-            // RESULTS, from the victory poses to the battle's end. The EXP won on the band; the party's rows come in
-            // one after another, their EXP bars filling from where they were (from empty on a level up), and the
-            // protagonist's Persona last.
+            // RESULTS, from the victory poses to the battle's end, laid out as the game's RESULT screen (its words and
+            // digits, assets/game/bt_res_* and bt_font_r*): the navy corner and the light band across it carrying
+            // RESULT and EXP, the EXP won on the rule across the middle, and under STATUS the party and the
+            // protagonist's Persona, each with what they got and a rule that fills to where it takes them (from
+            // empty on a level up, which the star marks). The band's group is turned about the screen's point
+            // (450, 450), where the band's inner edge crosses the diagonal.
             { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 3", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [
-              { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{r_face0}_{g}.png",
-                "anim": { "track": "x", "from": 240, "to": 0, "ms": 400, "ease": "out" } },
-              { "type": "label", "rect": [28, 110, 1000, 70], "text": "{r_gain} EXP", "font": "assets/game/bt_font_gold{g}.json", "size": 104, "scale_x": 1.25, "origin": [0, 0.5],
-                "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 300, "delay": 120 } },
-              { "type": "group", "repeat": "5", "repeat_var": "i", "rect": [0, "244 + 150 * ({i} == 4 ? r_n : {i})", 1240, 138], "visible": "{i} < r_n || {i} == 4",
-                "anim": { "track": "x", "from": -1240, "to": 0, "ms": 360, "delay": "160 + 90 * {i}", "ease": "out" }, "children": [
-                { "type": "rect", "rect": [24, 0, 776, 138], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
-                // A member: their face, name and level.
-                { "type": "image", "rect": [32, 6, 126, 126], "src": "assets/game/face_{r_face{i}}.png", "visible": "{i} < 4" },
-                { "type": "label", "rect": [180, 8, 380, 52], "text": "{r_name{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 52 },
-                { "type": "label", "rect": [580, 14, 200, 44], "text": "LV {r_lv{i}}", "font": "assets/game/bt_font_soft{g}.json", "size": 44, "text_align": "right" },
-                // EXP, the bar filling to where it's got to.
-                { "type": "label", "rect": [180, 76, 80, 40], "text": "EXP", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
-                { "type": "rect", "rect": [268, 84, 312, 24], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 12 },
-                { "type": "rect", "rect": [271, 87, "max(18, 306 * r_to{i})", 18], "bg": "{g} ? '#FFDE00' : '#FFC348'", "radius": 9, "origin": [0, 0.5],
-                  "anim": { "track": "scale_x", "from": "r_from{i} / r_to{i}", "to": 1, "ms": 700, "delay": "520 + 90 * {i}", "ease": "out" } },
-                { "type": "label", "rect": [590, 72, 190, 46], "text": "{r_next{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "text_align": "right" },
-                // What they got, and LEVEL UP once the bar's full.
-                { "type": "rect", "rect": [824, 12, 392, 60], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 8 },
-                { "type": "label", "rect": [824, 22, 392, 40], "text": "+{r_got{i}} EXP", "font": "assets/game/bt_font_gold{g}.json", "size": 40, "text_align": "center" },
-                { "type": "group", "rect": [824, 80, 392, 50], "visible": "r_up{i} == 1",
-                  "anim": [{ "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": "1220 + 90 * {i}" },
-                           { "track": "scale", "from": 1.3, "to": 1, "ms": 260, "delay": "1220 + 90 * {i}", "ease": "out" }], "children": [
-                  { "type": "rect", "rect": [0, 0, 392, 50], "bg": "{g} ? '#FFDE00' : '#FFC348'", "radius": 8 },
-                  { "type": "label", "rect": [0, 6, 392, 40], "text": "LEVEL UP!", "font": "assets/game/bt_font_ink{g}.json", "size": 40, "text_align": "center" },
+              { "type": "rect", "rect": [0, 0, 1240, 1080], "bg": "{g} ? '#FF759A' : '#2B96FD'" },
+              { "type": "group", "rect": [-750, -750, 2400, 2400], "rotate": "-45", "origin": [0.5, 0.5], "children": [
+                { "type": "rect", "rect": [0, 0, 2400, 1200], "bg": "{g} ? '#6B010A' : '#003A5C'" },
+                { "type": "rect", "rect": [0, 1200, 2400, 150], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'",
+                  "anim": { "track": "x", "from": -1400, "to": 0, "ms": 360, "ease": "out" } },
+                { "type": "image", "rect": [680, 1112, 850, 100], "src": "assets/game/bt_res_result.png", "tint": "{g} ? '#FFBFDB' : '#6AB0FD'",
+                  "anim": [{ "track": "x", "from": -500, "to": 0, "ms": 420, "delay": 120, "ease": "out" },
+                           { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 120 }] },
+                { "type": "rect", "rect": [1544, 1222, 70, 70], "bg": "{g} ? '#FFE3F0' : '#B4DAFF'",
+                  "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 360 } },
+                { "type": "group", "rect": [1626, 1214, 300, 120], "anim": [{ "track": "x", "from": 80, "to": 0, "ms": 300, "delay": 380, "ease": "out" },
+                                                                           { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 380 }], "children": [
+                  { "type": "image", "rect": [0, 0, 208, 52], "src": "assets/game/bt_res_exp.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
+                  { "type": "image", "rect": [2, 60, 258, 40], "src": "assets/game/bt_res_caption.png", "tint": "{g} ? '#FFF0F6' : '#E3F1FF'" },
                 ] },
+              ] },
+              // The EXP won, on the rule.
+              { "type": "rect", "rect": [586, 506, 654, 4], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'",
+                "anim": { "track": "scale_x", "from": 0, "to": 1, "ms": 400, "delay": 300, "ease": "out" }, "origin": [0, 0.5] },
+              { "type": "group", "rect": [0, 0, 1240, 1080], "anim": [{ "track": "x", "from": 160, "to": 0, "ms": 320, "delay": 480, "ease": "out" },
+                                                                    { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 480 }], "children": [
+                { "type": "image", "repeat": "4", "repeat_var": "k", "rect": ["904 - 100 * (r_gn - {k})", 438, 118, 76], "src": "assets/game/bt_res_d{r_gd{k}}.png", "visible": "{k} < r_gn" },
+                { "type": "image", "rect": [930, 452, 252, 56], "src": "assets/game/bt_res_expsmall.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+              ] },
+              // STATUS, and a row each.
+              { "type": "image", "rect": [725, 572, 495, 60], "src": "assets/game/bt_res_status.png", "tint": "{g} ? '#6B010A' : '#003A5C'",
+                "anim": [{ "track": "x", "from": 200, "to": 0, "ms": 320, "delay": 560, "ease": "out" }, { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": 560 }] },
+              { "type": "group", "repeat": "5", "repeat_var": "i", "rect": [420, "656 + 84 * ({i} == 4 ? r_n : {i})", 800, 76], "visible": "{i} < r_n || {i} == 4",
+                "anim": [{ "track": "x", "from": 300, "to": 0, "ms": 320, "delay": "640 + 80 * {i}", "ease": "out" },
+                         { "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": "640 + 80 * {i}" }], "children": [
+                { "type": "image", "rect": [0, 24, 112, 30], "src": "assets/game/bt_res_plv.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "{i} < 4" },
+                { "type": "label", "rect": [40, 12, 80, 46], "text": "Lv", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "visible": "{i} == 4" },
+                { "type": "label", "rect": [124, 16, 110, 38], "text": "{r_lv{i}}", "font": "assets/game/bt_font_rink{g}.json", "size": 38 },
+                { "type": "image", "rect": [234, 10, 42, 40], "src": "assets/game/bt_res_star.png", "tint": "{g} ? '#FFDE00' : '#FFF36A'", "visible": "r_up{i} == 1",
+                  "anim": [{ "track": "opacity", "from": 0, "to": 1, "ms": 160, "delay": "1500 + 80 * {i}" },
+                           { "track": "scale", "from": 2, "to": 1, "ms": 300, "delay": "1500 + 80 * {i}", "ease": "out" },
+                           { "track": "rotate", "from": -90, "to": 0, "ms": 300, "delay": "1500 + 80 * {i}", "ease": "out" }] },
+                { "type": "label", "rect": [290, 10, 300, 52], "text": "{r_name{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 48 },
+                { "type": "label", "rect": [560, 18, 116, 36], "text": "{r_got{i}}", "font": "assets/game/bt_font_rgain.json", "size": 36, "text_align": "right" },
+                { "type": "image", "rect": [686, 24, 108, 24], "src": "assets/game/bt_res_expsmall.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+                { "type": "rect", "rect": [0, 68, 800, 4], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'" },
+                { "type": "rect", "rect": [0, 68, "max(4, 800 * r_to{i})", 4], "bg": "#FFFFFF", "origin": [0, 0.5],
+                  "anim": { "track": "scale_x", "from": "r_from{i} / r_to{i}", "to": 1, "ms": 700, "delay": "860 + 80 * {i}", "ease": "out" } },
               ] },
             ] },
             // The header: the gold band, the page's title in navy on its bottom edge, its top cut off by the
             // screen, and the arrows, which cycle the pages. On a turn the title leaves towards the other arrow
             // and the new one comes in behind it from the tapped one's side, the two together: two slots, the
             // page and the one left, each sliding when b_turn changes (both always shown, so their slides
-            // aren't lost to a widget just appearing).
+            // aren't lost to a widget just appearing). Not on RESULTS, which stays to the battle's end and has the
+            // game's RESULT screen's layout, no header or help line.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page != 3", "children": [
             { "type": "rect", "rect": [0, 0, 1240, 72], "bg": "{g} ? '#FFDE00' : '#FFC348'" },
             { "type": "group", "repeat": "2", "repeat_var": "s", "rect": [0, 0, 1240, 86],
               "anim": { "track": "x", "restart_on": "b_turn", "ms": 320, "ease": "in_out_quad",
@@ -709,18 +731,16 @@
               { "type": "image", "rect": [197, -11, 846, 86], "src": "assets/game/bt_title_analysis.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 0" },
               { "type": "image", "rect": [204, -11, 832, 86], "src": "assets/game/bt_title_persona.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 1" },
               { "type": "image", "rect": [320, -11, 599, 86], "src": "assets/game/bt_title_party.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 2" },
-              // RESULTS has no title art of the game's yet: its letters in the ink font for now.
-              { "type": "label", "rect": [0, -24, 1240, 100], "text": "RESULTS", "font": "assets/game/bt_font_ink{g}.json", "size": 104, "text_align": "center", "visible": "({s} == 0 ? b_page : b_prev) == 3" },
             ] },
-            // The arrows; not on RESULTS, which stays to the battle's end.
-            { "type": "image", "rect": [56, 5, 69, 62], "src": "assets/game/bt_arrow_l.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page != 3" },
-            { "type": "image", "rect": [1115, 5, 69, 62], "src": "assets/game/bt_arrow_r.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page != 3" },
+            { "type": "image", "rect": [56, 5, 69, 62], "src": "assets/game/bt_arrow_l.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+            { "type": "image", "rect": [1115, 5, 69, 62], "src": "assets/game/bt_arrow_r.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
             { "type": "rect", "rect": [0, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [-1] } },
             { "type": "rect", "rect": [980, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [1] } },
             // The help line.
             { "type": "rect", "rect": [26, 1028, 16, 16], "bg": "{g} ? '#6B010A' : '#003A5C'" },
             { "type": "label", "rect": [62, 1014, 900, 44], "font": "assets/game/bt_font_ink{g}.json", "size": 44,
-              "text": "{=b_page == 0 ? 'Tap a Shadow to look at it.' : (b_page == 1 ? 'Tap an arrow to turn the page.' : (b_page == 2 ? 'Tap the arrows by a tactic to change it.' : 'The Shadows have been defeated.'))}" },
+              "text": "{=b_page == 0 ? 'Tap a Shadow to look at it.' : (b_page == 1 ? 'Tap an arrow to turn the page.' : 'Tap the arrows by a tactic to change it.')}" },
+            ] },
           ] },
         ] },
         // ---- The name keyboard (scripts/keyboard.lua), here instead of on the game's screen: the game's own, at 4x

@@ -18,6 +18,8 @@ sprite, data/init_free.bin's init/camp.bin, c_main_01.spr.
   over them and the art, strongest towards the bottom right, which adds its light. The pack can't add light, so
   it's added to them here, and to copies of the art: pf_<id>_<g>.png (the Persona), pf_<id>_c<g>.png (its light
   copy) and bt_hero_<1|99>_<g>.png (the silhouette), each for where the manifest draws it.
+- bt_res_<word>.png and bt_font_r<name>.png/.json: the RESULT screen's words, star and italic digits
+  (data/battle/result/result_s.bin), for the RESULTS page; the words white, the digits in their colours.
 - bt_font_<role><0|1>.png and .json: the pack's body font (font_home_white, from p3p_home.py, which has to have
   run first) in the pages' text colours, him 0 and her 1 (FONTS).
 
@@ -76,6 +78,15 @@ ART_AT, ART_COPY_AT, HERO_AT = (440, 140, 1000, 1000), (400, 170, 1000, 1000), (
 ART_COPY = ((0x4F, 0xA3, 0xFD), (0xFF, 0x9B, 0xC8))
 HERO = BAND
 SCREEN = (1240, 1080)
+# The RESULT screen's sprites (result_099.spr): words by (file name, sprite, height on the screen), EXP with its
+# caption (the word the rows above RESULT_EXP_CUT of its ink), and the italic digits 0-9 from RESULT_DIGITS on,
+# made into fonts bt_font_r<name> by DIGIT_FONTS (height, colour: the band's navy and red for the ink; a cell
+# can't be over 64 px, which the digits reach at about 38 tall), into BIG_DIGIT_H pictures bt_res_d<n> (white),
+# and the star.
+RESULT_WORDS = [("result", 1, 100), ("status", 2, 60), ("expsmall", 5, 30), ("plv", 6, 30)]
+RESULT_EXP, RESULT_EXP_CUT, RESULT_EXP_H, RESULT_CAPTION_H = 4, 11, 52, 40
+RESULT_DIGITS, RESULT_STAR, STAR_H, BIG_DIGIT_H = 8, 26, 40, 76
+DIGIT_FONTS = {"gain": (36, "#FFFFFF"), "ink0": (38, "#003A5C"), "ink1": (38, "#6B010A")}
 
 
 def fonts(dst):
@@ -291,9 +302,66 @@ def edge_word(lib, gap, word):
     return out.rotate(90, expand=True)
 
 
+def bigger(im, h, smooth=False):
+    """A sprite trimmed and brought to h px tall: blown up and cleaned to a hard edge as the titles are, or (for
+    small print, which a hard edge would lose) scaled smoothly."""
+    im = im.crop(im.getbbox())
+    big = im.resize((im.width * 8, im.height * 8), Image.BICUBIC)
+    if smooth:
+        out = Image.new("RGBA", big.size, "white")
+        out.putalpha(big.getchannel("A"))
+        return fit(out, h)
+    return fit(clean(big, 0.45 * 8), h)
+
+
+def result_art(dst, cpk, idx):
+    """The RESULT screen's words and digits (bt_res_*.png, white, and the digits as bt_font_rnum_<colour>), from
+    data/battle/result/result_s.bin's simple_s.bin: a count, then named SPR0 files, result_099.spr the first."""
+    simple = T.pac(H.cpk_read(cpk, idx["data/battle/result/result_s.bin"]))["simple_s.bin"]
+    pics, rects = sprites(simple[simple.find(b"SPR0") - 8:])
+
+    def cut(i):
+        t, (x1, y1, x2, y2) = rects[i]
+        return pics[t].crop((x1, y1, x2 + 1, y2 + 1)).convert("RGBA")
+
+    for name, i, h in RESULT_WORDS:
+        bigger(cut(i), h).save(os.path.join(dst, "bt_res_%s.png" % name))
+    # EXP and its caption are one sprite: the word over the two lines.
+    both = cut(RESULT_EXP)
+    both = both.crop(both.getbbox())
+    bigger(both.crop((0, 0, both.width, RESULT_EXP_CUT)), RESULT_EXP_H).save(os.path.join(dst, "bt_res_exp.png"))
+    bigger(both.crop((0, RESULT_EXP_CUT, both.width, both.height)), RESULT_CAPTION_H, smooth=True).save(
+        os.path.join(dst, "bt_res_caption.png"))
+    bigger(cut(RESULT_STAR), STAR_H).save(os.path.join(dst, "bt_res_star.png"))
+    # The EXP won is bigger than a font's cell can be (64 px): a picture for each digit, all as wide.
+    big = [bigger(cut(RESULT_DIGITS + d), BIG_DIGIT_H) for d in range(10)]
+    bw = max(d.width for d in big)
+    for d, im in enumerate(big):
+        out = Image.new("RGBA", (bw, BIG_DIGIT_H))
+        out.alpha_composite(im, ((bw - im.width) // 2, 0))
+        out.save(os.path.join(dst, "bt_res_d%d.png" % d))
+    # The digits, as fonts (drawn pixel for pixel, so one for each height): a cell each, advancing by their ink
+    # less the italic's overhang.
+    for name, (h, rgb) in DIGIT_FONTS.items():
+        digits = [bigger(cut(RESULT_DIGITS + d), h) for d in range(10)]
+        cw = max(d.width for d in digits) + 4
+        sheet = Image.new("RGBA", (cw * 11, h))
+        for d, im in enumerate(digits):
+            sheet.alpha_composite(im, (cw * (d + 1), 0))
+        tinted = Image.new("RGBA", sheet.size, rgb)
+        tinted.putalpha(sheet.getchannel("A"))
+        name = "bt_font_r" + name
+        tinted.save(os.path.join(dst, name + ".png"))
+        advances = [round(h * 0.5)] + [im.width - round(h * 0.12) for im in digits]
+        with open(os.path.join(dst, name + ".json"), "w") as f:
+            json.dump({"sheet": "assets/game/" + name + ".png", "cell": [cw, h], "columns": 11,
+                       "chars": " 0123456789", "advances": advances, "line_h": h, "missing": " "}, f, indent=1)
+
+
 def main(dst, cpk):
     idx = H.cpk_index(cpk)
     os.makedirs(dst, exist_ok=True)
+    result_art(dst, cpk, idx)
     fonts(dst)
     layers(dst)
     free = T.pac(H.cpk_read(cpk, idx["data/init_free.bin"]))

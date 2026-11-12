@@ -256,7 +256,7 @@ local function growth(lv, exp, gain, at)
 end
 
 -- The party's gains, and the protagonist's Persona's.
-local function takeResults(data, female)
+local function takeResults(data)
     local out = { members = {} }
     local function levelAt(l) return mem.u32(home.LEVEL_EXP + 4 * l) end
     local list = tartarus.party()
@@ -264,7 +264,7 @@ local function takeResults(data, female)
         local exp = m.ch == 1 and mem.u32(home.HERO + 0x44) or m.p.exp
         local gain = expFor(data, m.lv)
         local g = growth(m.lv, exp, gain, levelAt)
-        g.gain, g.name, g.face = gain, m.name, (m.ch == 1 and female) and 99 or m.ch
+        g.gain, g.name = gain, m.name
         out.members[i] = g
         if m.ch == 1 then
             out.gain = gain
@@ -280,14 +280,16 @@ local function takeResults(data, female)
 end
 
 local function showResults(publish)
-    publish("r_gain", results.gain or 0)
+    -- The EXP won, a digit picture each (r_gd0 the first of r_gn).
+    local won = tostring(results.gain or 0)
+    publish("r_gn", #won)
+    for k = 1, #won do publish("r_gd" .. (k - 1), won:sub(k, k)) end
     publish("r_n", #results.members)
     -- Rows 0-3 the party, 4 the protagonist's Persona.
     for i = 0, 4 do
         local g = i == 4 and results.persona or results.members[i + 1]
         if g then
             publish("r_name" .. i, g.name)
-            publish("r_face" .. i, g.face or 0)
             publish("r_lv" .. i, g.lv)
             publish("r_up" .. i, g.up and 1 or 0)
             publish("r_from" .. i, g.from)
@@ -316,7 +318,7 @@ function M.update(publish, frame)
         resultAt = frame + RESULT_EVERY
         local data = resultData()
         if data then
-            results = takeResults(data, female)
+            results = takeResults(data)
             before = page
             prev, dir, turns = page, 1, turns + 1
             page = RESULTS
