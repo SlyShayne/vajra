@@ -5,6 +5,8 @@
 -- - PERSONA: the protagonist's Persona, as the camp menu's Persona page has it, or on the turn of a member the
 --   player directs, theirs.
 -- - PARTY: the party, HP and SP, and the others' tactics, which can be changed from here.
+-- - RESULTS: once the battle is won, in place of the others to its end: the EXP each of the party and the
+--   protagonist's Persona gets, and who levels up.
 -- Read from the game's memory (gungnir/notes/p3p-ULUS10512-memory.md, Battles).
 local M = {}
 local home = pack.require("scripts/home")
@@ -25,6 +27,14 @@ local ENEMY_NAMES, ANALYSED = 0x08C52C40, 0x08E688E0
 local BATTLE, ACTOR, UNIT_RECORD = 0x08C40D08, 0x19C8, 0xA58
 local DIRECT = 4         -- the Direct Commands tactic: the player picks this member's actions
 local PAGES = 3
+-- RESULTS, the page shown from the battle's win to its end: the game makes the "battle_result" task as the last
+-- enemy falls (with the party's victory poses), before Shuffle Time and its own RESULT screen, which is when it
+-- adds the EXP. Its data: +0xC the EXP won, +0x18 the battle's row in [BATTLE_KINDS] (28 bytes, +0 flags), +0x2C
+-- what the EXP is divided by (3 with three Shadows and three of the party), +0x44 the enemies' level.
+local RESULT_NAME, KINDS, KIND = "battle_result\0", 0x08C40C58, 28
+local LEVEL_SCALE = 0x08C40C64    -- [..]: 21 floats, by the enemies' level less the member's, -10 to 10
+local RESULT_EVERY = 16
+local RESULTS = 3
 -- Her Orpheus's picture: data/camp/persona/pst_0AE.tmx, the one the protagonist select shows.
 local HER_ORPHEUS = 0xAE
 local LETTERS = { "A", "B", "C", "D", "E" }
@@ -43,6 +53,9 @@ local shown, shownArt = nil, 0
 local sel = nil         -- the enemy picked on ANALYSIS, by its slot in the group
 local task = nil        -- the "field event" task's name, once found
 local members = {}
+-- RESULTS, taken once as the battle is won (the game hasn't added the EXP yet), and when to look for it next.
+local results, resultAt = nil, 0
+local before = 0        -- the page it took over from, to open the next battle on
 
 local function ram(a)
     return a >= 0x08800000 and a < 0x0A000000
@@ -188,6 +201,103 @@ local function whose(members, was)
     return was or 1
 end
 
+local function f32(x)
+    return (string.unpack("<f", string.pack("<f", x)))
+end
+
+local function s32(a)
+    return (string.unpack("<i4", mem.read(a, 4)))
+end
+
+-- The won battle's data, once the game has made its "battle_result" task.
+local function resultData()
+    local area = mem.read(TASKS, TASKS_SIZE)
+    local i = string.find(area, RESULT_NAME, 1, true)
+    if not i then return nil end
+    local data = mem.u32(TASKS + i - 1 + 0x38)
+    return ram(data) and data or nil
+end
+
+-- The EXP a member at level lv gets, as the game works it out (0x08A55FA0): the battle's EXP divided, and unless
+-- the battle's kind says otherwise, scaled by how far the enemies' level is above theirs; at least 1, at most
+-- 65535.
+local function expFor(data, lv)
+    local total = s32(data + 0xC)
+    if total <= 0 then return 0 end
+    local per = f32(1 / f32(s32(data + 0x2C)))
+    local kinds = mem.u32(KINDS)
+    local flags = ram(kinds) and mem.u32(kinds + KIND * mem.u32(data + 0x18)) or 0x80
+    local x
+    if flags & 0x80 ~= 0 then
+        x = f32(per * total)
+    else
+        local d = s32(data + 0x44) - lv
+        local at = d >= 10 and 20 or (d < -9 and 0 or d + 10)
+        local scales = mem.u32(LEVEL_SCALE)
+        local scale = ram(scales) and string.unpack("<f", mem.read(scales + 4 * at, 4)) or 1
+        x = f32(per * f32(scale * total))
+    end
+    x = math.max(math.floor(x), 1)
+    return math.min(x, 0xFFFF)
+end
+
+-- Level, EXP and how far into the level, before and after gaining EXP; at(L) is the EXP level L starts at.
+local function growth(lv, exp, gain, at)
+    local function into(l, e)
+        local from, to = at(l), at(l + 1)
+        if l >= 99 or not from or not to or to <= from then return 1 end
+        return math.max(0, math.min(1, (e - from) / (to - from)))
+    end
+    local after, newLv = exp + gain, lv
+    while newLv < 99 and at(newLv + 1) and after >= at(newLv + 1) do newLv = newLv + 1 end
+    local nextAt = newLv < 99 and at(newLv + 1)
+    return { lv = newLv, up = newLv > lv, from = newLv > lv and 0 or into(lv, exp), to = into(newLv, after),
+        next = nextAt and math.max(0, nextAt - after) or 0 }
+end
+
+-- The party's gains, and the protagonist's Persona's.
+local function takeResults(data, female)
+    local out = { members = {} }
+    local function levelAt(l) return mem.u32(home.LEVEL_EXP + 4 * l) end
+    local list = tartarus.party()
+    for i, m in ipairs(list) do
+        local exp = m.ch == 1 and mem.u32(home.HERO + 0x44) or m.p.exp
+        local gain = expFor(data, m.lv)
+        local g = growth(m.lv, exp, gain, levelAt)
+        g.gain, g.name, g.face = gain, m.name, (m.ch == 1 and female) and 99 or m.ch
+        out.members[i] = g
+        if m.ch == 1 then
+            out.gain = gain
+            local p = m.p
+            local pgain = expFor(data, p.lv)
+            local partys = p.id >= 0xC0 and p.id <= 0xDF
+            local pg = growth(p.lv, p.exp, pgain, function(l) return not partys and home.personaExp(p.id, l) end)
+            pg.gain, pg.name = pgain, home.cstring(home.PERSONA_NAMES + 17 * p.id, 17)
+            out.persona = pg
+        end
+    end
+    return out
+end
+
+local function showResults(publish)
+    publish("r_gain", results.gain or 0)
+    publish("r_n", #results.members)
+    -- Rows 0-3 the party, 4 the protagonist's Persona.
+    for i = 0, 4 do
+        local g = i == 4 and results.persona or results.members[i + 1]
+        if g then
+            publish("r_name" .. i, g.name)
+            publish("r_face" .. i, g.face or 0)
+            publish("r_lv" .. i, g.lv)
+            publish("r_up" .. i, g.up and 1 or 0)
+            publish("r_from" .. i, g.from)
+            publish("r_to" .. i, math.max(g.to, 0.001))
+            publish("r_next" .. i, g.next)
+            publish("r_got" .. i, g.gain)
+        end
+    end
+end
+
 -- True in a battle on a floor of Tartarus.
 function M.active()
     return tartarus.active() and mem.u8(tartarus.ON_FLOOR) == 0
@@ -201,11 +311,24 @@ function M.update(publish, frame)
     nextAt = frame + EVERY
     local female = (mem.u32(home.FEMALE_FLAGS) >> 7) & 1 == 1
     publish("female", female and 1 or 0)
+    -- Won: RESULTS, from the victory poses to the battle's end.
+    if not results and frame >= resultAt then
+        resultAt = frame + RESULT_EVERY
+        local data = resultData()
+        if data then
+            results = takeResults(data, female)
+            before = page
+            prev, dir, turns = page, 1, turns + 1
+            page = RESULTS
+        end
+    end
     publish("b_page", page)
     publish("b_prev", prev)
     publish("b_dir", dir)
     publish("b_turn", turns)
-    if page == 0 then
+    if page == RESULTS then
+        showResults(publish)
+    elseif page == 0 then
         analysis(publish)
     elseif page == 1 then
         local members = tartarus.party()
@@ -250,10 +373,13 @@ function M.reset()
     tacPrev, tacDir, tacTurns = {}, {}, {}
     view, viewTurns = nil, 0
     shown = nil
+    if results then page = before end
+    results, resultAt = nil, 0
 end
 
 function tap_bt_page(step)
     step = tonumber(step)
+    if results then return false end
     prev, dir, turns = page, step, turns + 1
     page = (page + step) % PAGES
     -- PERSONA opens on the Persona in use, its art not sliding.

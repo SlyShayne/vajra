@@ -665,6 +665,38 @@
                 ] },
               ] },
             ] },
+            // RESULTS, from the victory poses to the battle's end. The EXP won on the band; the party's rows come in
+            // one after another, their EXP bars filling from where they were (from empty on a level up), and the
+            // protagonist's Persona last.
+            { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "b_page == 3", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 240, "ease": "out" }, "children": [
+              { "type": "image", "rect": [600, 250, 860, 860], "src": "assets/game/bt_hero_{r_face0}_{g}.png",
+                "anim": { "track": "x", "from": 240, "to": 0, "ms": 400, "ease": "out" } },
+              { "type": "label", "rect": [28, 110, 1000, 70], "text": "{r_gain} EXP", "font": "assets/game/bt_font_gold{g}.json", "size": 104, "scale_x": 1.25, "origin": [0, 0.5],
+                "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 300, "delay": 120 } },
+              { "type": "group", "repeat": "5", "repeat_var": "i", "rect": [0, "244 + 150 * ({i} == 4 ? r_n : {i})", 1240, 138], "visible": "{i} < r_n || {i} == 4",
+                "anim": { "track": "x", "from": -1240, "to": 0, "ms": 360, "delay": "160 + 90 * {i}", "ease": "out" }, "children": [
+                { "type": "rect", "rect": [24, 0, 776, 138], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
+                // A member: their face, name and level.
+                { "type": "image", "rect": [32, 6, 126, 126], "src": "assets/game/face_{r_face{i}}.png", "visible": "{i} < 4" },
+                { "type": "label", "rect": [180, 8, 380, 52], "text": "{r_name{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 52 },
+                { "type": "label", "rect": [580, 14, 200, 44], "text": "LV {r_lv{i}}", "font": "assets/game/bt_font_soft{g}.json", "size": 44, "text_align": "right" },
+                // EXP, the bar filling to where it's got to.
+                { "type": "label", "rect": [180, 76, 80, 40], "text": "EXP", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
+                { "type": "rect", "rect": [268, 84, 312, 24], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 12 },
+                { "type": "rect", "rect": [271, 87, "max(18, 306 * r_to{i})", 18], "bg": "{g} ? '#FFDE00' : '#FFC348'", "radius": 9, "origin": [0, 0.5],
+                  "anim": { "track": "scale_x", "from": "r_from{i} / r_to{i}", "to": 1, "ms": 700, "delay": "520 + 90 * {i}", "ease": "out" } },
+                { "type": "label", "rect": [590, 72, 190, 46], "text": "{r_next{i}}", "font": "assets/game/bt_font_ink{g}.json", "size": 46, "text_align": "right" },
+                // What they got, and LEVEL UP once the bar's full.
+                { "type": "rect", "rect": [824, 12, 392, 60], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 8 },
+                { "type": "label", "rect": [824, 22, 392, 40], "text": "+{r_got{i}} EXP", "font": "assets/game/bt_font_gold{g}.json", "size": 40, "text_align": "center" },
+                { "type": "group", "rect": [824, 80, 392, 50], "visible": "r_up{i} == 1",
+                  "anim": [{ "track": "opacity", "from": 0, "to": 1, "ms": 200, "delay": "1220 + 90 * {i}" },
+                           { "track": "scale", "from": 1.3, "to": 1, "ms": 260, "delay": "1220 + 90 * {i}", "ease": "out" }], "children": [
+                  { "type": "rect", "rect": [0, 0, 392, 50], "bg": "{g} ? '#FFDE00' : '#FFC348'", "radius": 8 },
+                  { "type": "label", "rect": [0, 6, 392, 40], "text": "LEVEL UP!", "font": "assets/game/bt_font_ink{g}.json", "size": 40, "text_align": "center" },
+                ] },
+              ] },
+            ] },
             // The header: the gold band, the page's title in navy on its bottom edge, its top cut off by the
             // screen, and the arrows, which cycle the pages. On a turn the title leaves towards the other arrow
             // and the new one comes in behind it from the tapped one's side, the two together: two slots, the
@@ -677,15 +709,18 @@
               { "type": "image", "rect": [197, -11, 846, 86], "src": "assets/game/bt_title_analysis.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 0" },
               { "type": "image", "rect": [204, -11, 832, 86], "src": "assets/game/bt_title_persona.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 1" },
               { "type": "image", "rect": [320, -11, 599, 86], "src": "assets/game/bt_title_party.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "({s} == 0 ? b_page : b_prev) == 2" },
+              // RESULTS has no title art of the game's yet: its letters in the ink font for now.
+              { "type": "label", "rect": [0, -24, 1240, 100], "text": "RESULTS", "font": "assets/game/bt_font_ink{g}.json", "size": 104, "text_align": "center", "visible": "({s} == 0 ? b_page : b_prev) == 3" },
             ] },
-            { "type": "image", "rect": [56, 5, 69, 62], "src": "assets/game/bt_arrow_l.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
-            { "type": "image", "rect": [1115, 5, 69, 62], "src": "assets/game/bt_arrow_r.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+            // The arrows; not on RESULTS, which stays to the battle's end.
+            { "type": "image", "rect": [56, 5, 69, 62], "src": "assets/game/bt_arrow_l.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page != 3" },
+            { "type": "image", "rect": [1115, 5, 69, 62], "src": "assets/game/bt_arrow_r.png", "tint": "{g} ? '#6B010A' : '#003A5C'", "visible": "b_page != 3" },
             { "type": "rect", "rect": [0, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [-1] } },
             { "type": "rect", "rect": [980, 0, 260, 88], "on_tap": { "call": "tap_bt_page", "args": [1] } },
             // The help line.
             { "type": "rect", "rect": [26, 1028, 16, 16], "bg": "{g} ? '#6B010A' : '#003A5C'" },
             { "type": "label", "rect": [62, 1014, 900, 44], "font": "assets/game/bt_font_ink{g}.json", "size": 44,
-              "text": "{=b_page == 0 ? 'Tap a Shadow to look at it.' : (b_page == 1 ? 'Tap an arrow to turn the page.' : 'Tap the arrows by a tactic to change it.')}" },
+              "text": "{=b_page == 0 ? 'Tap a Shadow to look at it.' : (b_page == 1 ? 'Tap an arrow to turn the page.' : (b_page == 2 ? 'Tap the arrows by a tactic to change it.' : 'The Shadows have been defeated.'))}" },
           ] },
         ] },
         // ---- The name keyboard (scripts/keyboard.lua), here instead of on the game's screen: the game's own, at 4x

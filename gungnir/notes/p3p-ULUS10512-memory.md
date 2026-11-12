@@ -286,6 +286,16 @@ him). Found from `bt_ref.ppst` with Yukari and Junpei on Direct Commands, steppi
 Yukari, him, Junpei) against the battle HUD's marked portrait. `[0x08C40D08]` (the battle, `0x0948E130` there)
 sits beside the battle's table pointers above.
 
+Winning: as the last enemy falls (with the party's victory poses) the game makes the tasks `battle_result`,
+`battle_result_si`, `battle_shuffle` and `battle_panel_shu`; Shuffle Time (when it comes) follows, then its RESULT
+screen (`battle_result_hl`), which is when the EXP is added; `btl_r_exitfade` ends the battle. `battle_result`'s
+data: +0xC the EXP won (51 for three Merciful Maya, their stat rows' +0x20 being 17 each), +0x18 the battle's row
+in `[0x08C40C58]` (28 bytes, +0 flags), +0x2C what it's divided by (3 there, three Shadows and three of the party:
+which isn't known), +0x44 the enemies' level. A member's EXP is worked out by `0x08A55FA0`: the EXP won times
+1 / (+0x2C), and unless the row's flag 0x80 is set also times the float at `[0x08C40C64] + 4 * (clamped
+enemies' level less theirs, -10..10, + 10)` (`0x08A55F68`); truncated, at least 1, at most 65535. Each of the
+party and the protagonist's Persona got 17 there, as the RESULT screen showed.
+
 ## Draw lists (not state)
 
 `0x08D60000`–`0x08D80000` and its double buffer `0x08DB0000`–`0x08DD0000` hold the game's per-frame
