@@ -67,7 +67,7 @@ local AFFINITIES = 0x08C40CD8
 local SHOWN_ELEMENTS = { 0, 1, 2, 3, 4, 5, 6, 8, 9 }
 
 -- The map panel's cells (the floor's 14x14 inside its wall), in the panel's own pixels.
-local MAP_W, MAP_H, CELL = 696, 944, 46
+local MAP_W, MAP_H, CELL = 696, 776, 46
 local MAP_X, MAP_Y = (MAP_W - 14 * CELL) / 2, (MAP_H - 14 * CELL) / 2
 local COLOURS = {
     [0] = { cell = "#8EC4FA" },
@@ -120,6 +120,12 @@ local function header(publish)
     publish("t_block", block)
     publish("t_floor", floor or "")
     publish("t_floor_x", 28 + math.floor(textWidth(block, 104) * 1.25) + 24)
+    -- The floor's number as digits, for the big ones the strip over the map draws.
+    local digits = (floor or ""):match("%d+") or ""
+    publish("t_fn", #digits)
+    for k = 1, 3 do
+        publish("t_fd" .. (k - 1), tonumber(digits:sub(k, k)) or 0)
+    end
 end
 
 -- The walked cells as one filled path, and their walls: every side with no way through, so a way on into cells
@@ -375,7 +381,7 @@ local function details(publish, m)
     local pname = home.cstring(home.PERSONA_NAMES + 17 * p.id, 17)
     publish("t_d_pid", p.id)
     publish("t_d_pname", pname)
-    publish("t_d_pname_s", home.fitScale(pname, 104, 300))
+    publish("t_d_pname_s", home.fitScale(pname, 54, 300))
     publish("t_d_plv", p.lv)
     publish("t_d_arc", home.ARCANA[mem.u8(home.PERSONA_ARCANA + 14 * p.id)] or "")
     for k, e in ipairs(SHOWN_ELEMENTS) do

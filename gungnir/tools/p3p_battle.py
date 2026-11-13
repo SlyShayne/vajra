@@ -7,7 +7,8 @@ sprite, data/init_free.bin's init/camp.bin, c_main_01.spr.
 
 - bt_title_<word>.png: the pages' titles in the camp menu's heavy italic, white (tinted when drawn), HEIGHT px
   tall. PERSONA is the game's own; the others are spelt from letters cut out of its titles (there's no B F G H J
-  Q V W X Z among them).
+  Q V W X Z among them). TARTARUS is the Tartarus screen's.
+- bt_floor_f.png: the F after the Tartarus screen's floor number (bt_res_d's digits), typeset as they are.
 - bt_arrow_l.png, bt_arrow_r.png: the header's outlined arrows, white.
 - bt_aff_<k>.png: the affinities' icons (Sl St Pi Fi Ic El Wi Li Da), white, rebuilt smooth as the titles are.
 - pf_<id>.png: each Persona's whole picture from data/camp/persona/pst_<id>.tmx, as the Persona page shows it,
@@ -407,8 +408,10 @@ def main(dst, cpk):
 
     lib, gap = letters(cut)
     lib["Q"] = q_from_o(lib["O"])
-    for word in PAGES:
+    for word in PAGES + ["TARTARUS"]:
         title(lib, gap, word).save(os.path.join(dst, "bt_title_%s.png" % word.lower()))
+    # The Tartarus screen's floor: bt_res_d's digits and this F after them.
+    typeset("F", BIG_DIGIT_H).save(os.path.join(dst, "bt_floor_f.png"))
     edge_word(lib, gap, "EQUIPPED").save(os.path.join(dst, "bt_edge_equipped.png"))
     for k, i in enumerate(AFFINITY_SPRITES):
         # Their inner lines are half-transparent pixels, which a hard edge would lose: scaled smoothly instead.

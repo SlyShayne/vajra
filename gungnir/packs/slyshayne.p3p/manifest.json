@@ -408,23 +408,30 @@
             ] },
           ] },
         ] },
-        // ---- Tartarus (scripts/tartarus.lua), on its floors: the block and floor; left, the floor's map as far as
-        // it's been walked, the party's arrow on it; right, the party, their faces (the battle panel's) and the
-        // Persona each has, HP and SP, and their mood, Tired or Sick marked. Tapping a member opens their panel
-        // over the map, as the game's Persona screen has it, with their tactics to change. Art from
-        // gungnir/tools/p3p_tartarus.py.
+        // ---- Tartarus (scripts/tartarus.lua), on its floors, in the battle pages' look (their background, gold
+        // header and help line): left, the block and floor, and the floor's map as far as it's been walked, the
+        // party's arrow on it; right, the party, their faces (the battle panel's) and the Persona each has, HP and
+        // SP, and their mood, Tired or Sick marked. Tapping a member opens their panel over the map, laid out as
+        // the PERSONA page, with their tactics to change. Art from gungnir/tools/p3p_tartarus.py and p3p_battle.py.
         { "type": "group", "rect": [0, 0, 1240, 1080], "visible": "tt_on", "opacity": "tt_op", "children": [
           { "type": "group", "repeat": "2", "repeat_var": "g", "rect": [0, 0, 1240, 1080], "visible": "female == {g}", "children": [
-            { "type": "rect", "rect": [0, 0, 1240, 1080], "bg": "{g} ? '#F7A3C4' : '#2E8FF0'" },
-            { "type": "rect", "rect": [0, 0, 1240, 88], "bg": "{g} ? '#7A1033' : '#00305A'" },
-            { "type": "label", "rect": [28, 10, 1000, 70], "text": "{t_block}", "font": "assets/game/font_home_gold.json", "size": 104, "scale_x": 1.25, "origin": [0, 0.5] },
-            { "type": "label", "rect": ["t_floor_x", 30, 200, 30], "text": "{t_floor}", "font": "assets/game/font_home_white.json", "size": 52 },
+            // The battle pages' background and gold header, TARTARUS in the camp menu's titles' letters.
+            { "type": "image", "rect": [0, 0, 1240, 1080], "src": "assets/game/bt_bg_{g}.png", "fill": "stretch" },
+            { "type": "rect", "rect": [0, 0, 1240, 72], "bg": "{g} ? '#FFDE00' : '#FFC348'" },
+            { "type": "image", "rect": [124, -11, 992, 86], "src": "assets/game/bt_title_tartarus.png", "tint": "{g} ? '#6B010A' : '#003A5C'" },
+            // The block on a navy strip over the map, the floor after it in the RESULTS page's big italic digits.
+            { "type": "group", "rect": [24, 112, 696, 96], "children": [
+              { "type": "rect", "rect": [0, 0, 696, 96], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
+              { "type": "label", "rect": [24, 4, 520, 72], "text": "{t_block}", "font": "assets/game/bt_font_gold{g}.json", "size": 104, "scale_x": 1.15, "origin": [0, 0.5] },
+              { "type": "image", "repeat": "3", "repeat_var": "k", "rect": ["580 - 80 * (t_fn - {k})", 14, 93, 68], "src": "assets/game/bt_res_d{t_fd{k}}.png", "visible": "{k} < t_fn" },
+              { "type": "image", "rect": [580, 14, 92, 68], "src": "assets/game/bt_floor_f.png", "tint": "{g} ? '#FFDE00' : '#FFC348'", "visible": "t_fn > 0" },
+            ] },
             // The map.
-            { "type": "group", "rect": [24, 112, 696, 944], "children": [
-              { "type": "rect", "rect": [0, 0, 696, 944], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
-              { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_map" },
-              { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_marks" },
-              { "type": "shape", "rect": [0, 0, 696, 944], "antialias": true, "shapes": "t_shadows" },
+            { "type": "group", "rect": [24, 224, 696, 776], "children": [
+              { "type": "rect", "rect": [0, 0, 696, 776], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
+              { "type": "shape", "rect": [0, 0, 696, 776], "antialias": true, "shapes": "t_map" },
+              { "type": "shape", "rect": [0, 0, 696, 776], "antialias": true, "shapes": "t_marks" },
+              { "type": "shape", "rect": [0, 0, 696, 776], "antialias": true, "shapes": "t_shadows" },
               { "type": "group", "rect": ["t_px - 24", "t_py - 24", 48, 48], "rotate": "t_ang", "origin": [0.5, 0.5], "visible": "t_here", "children": [
                 { "type": "shape", "rect": [0, 0, 48, 48], "antialias": true, "shapes": [
                   { "kind": "polygon", "points": [[46, 24], [6, 6], [16, 24], [6, 42]], "fill": "#F5B630" },
@@ -461,53 +468,67 @@
               { "type": "rect", "rect": [0, 0, 472, 212], "border": 6, "border_color": "#F5B630", "radius": 12, "visible": "t_sel == {i}" },
               { "type": "rect", "rect": [0, 0, 472, 212], "on_tap": { "call": "tap_member", "args": ["{i}"] } },
             ] },
-            // A member's panel, over the map: as the game's Persona screen, and their tactics.
-            { "type": "group", "rect": [24, 112, 696, 944], "visible": "t_sel >= 0", "children": [
-              { "type": "rect", "rect": [0, 0, 696, 944], "bg": "{g} ? '#FFD3E2' : '#73B5F7'", "radius": 12, "on_tap": { "call": "tap_member_close" } },
-              { "type": "label", "rect": [24, 22, 420, 30], "text": "{t_d_name}", "font": "assets/game/font_home_ink{g}.json", "size": 52 },
-              { "type": "label", "rect": [452, 22, 220, 30], "text": "Lv {t_d_lv}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
-              { "type": "rect", "rect": [24, 76, 648, 132], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 8 },
-              { "type": "image", "rect": [492, 76, 180, 132], "src": "assets/game/ps_{t_d_pid}.png" },
-              { "type": "label", "rect": [44, 102, 50, 30], "text": "LV", "font": "assets/game/font_home_ink{g}.json", "size": 52 },
-              { "type": "label", "rect": [100, 62, 60, 90], "text": "{t_d_plv}", "font": "assets/game/font_home_ink{g}.json", "size": 104 },
-              { "type": "label", "rect": [164, 62, 300, 90], "text": "{t_d_pname}", "font": "assets/game/font_home_ink{g}.json", "size": 104, "scale_x": "t_d_pname_s", "scale_y": "t_d_pname_s", "origin": [0, 0.8] },
-              { "type": "rect", "rect": [40, 146, 440, 6], "bg": "{g} ? '#F07AA4' : '#4FA8F5'" },
-              { "type": "label", "rect": [40, 156, 440, 30], "text": "{t_d_arc}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "center" },
-              // Affinities.
-              { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["24 + 73 * {a}", 228, 64, 96], "children": [
-                { "type": "rect", "rect": [0, 0, 64, 52], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 6 },
-                { "type": "image", "rect": [8, 2, 48, 48], "src": "assets/game/aff_{a}.png", "tint": "{g} ? '#FBC2D7' : '#8EC4FA'" },
-                { "type": "image", "rect": [4, 60, 56, 36], "fill": "contain", "src": "assets/game/mark_{t_d_a{a}}.png",
-                  "tint": "{g} ? '#5C0B24' : '#0B2440'", "visible": "t_d_a{a} != ''" },
-                { "type": "rect", "rect": [20, 74, 24, 6], "bg": "{g} ? '#5C0B24' : '#0B2440'", "visible": "t_d_a{a} == ''" },
+            // A member's panel, over the strip and the map, laid out as the battles' PERSONA page: their name and
+            // the affinities on a navy band, the stats down a navy tab, the Persona's level, name and arcana, NEXT
+            // EXP and the skills; then their tactics, gold on navy as PARTY has them. Tapping it closes it.
+            { "type": "group", "rect": [24, 112, 696, 888], "visible": "t_sel >= 0", "anim": { "track": "opacity", "from": 0, "to": 1, "ms": 200, "ease": "out" }, "children": [
+              { "type": "rect", "rect": [0, 0, 696, 888], "bg": "{g} ? '#FF759A' : '#2B96FD'", "radius": 12, "border": 6, "border_color": "{g} ? '#7A1033' : '#00305A'", "on_tap": { "call": "tap_member_close" } },
+              { "type": "rect", "rect": [0, 0, 696, 196], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 12 },
+              { "type": "rect", "rect": [0, 180, 696, 16], "bg": "{g} ? '#7A1033' : '#00305A'" },
+              { "type": "label", "rect": [24, 10, 440, 52], "text": "{t_d_name}", "font": "assets/game/bt_font_gold{g}.json", "size": 52 },
+              { "type": "label", "rect": [452, 14, 220, 44], "text": "Lv {t_d_lv}", "font": "assets/game/bt_font_label{g}.json", "size": 44, "text_align": "right" },
+              // Affinities: the physical three, a gap, the six magic ones.
+              { "type": "group", "repeat": "9", "repeat_var": "a", "rect": ["18 + 73 * {a} + ({a} >= 3 ? 12 : 0)", 72, 64, 112], "children": [
+                { "type": "rect", "rect": [0, 0, 64, 48], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 8 },
+                { "type": "image", "rect": [10, 5, 44, 38], "src": "assets/game/bt_aff_{a}.png", "fill": "contain", "tint": "{g} ? '#7A0F22' : '#2F78C0'" },
+                { "type": "image", "rect": [8, 64, 48, 30], "fill": "contain", "src": "assets/game/mark_{t_d_a{a}}.png",
+                  "tint": "t_d_a{a} == 'Wk' ? ({g} ? '#FFC2DD' : '#9FD0FF') : ({g} ? '#FFBFDB' : '#6AB0FD')", "visible": "t_d_a{a} != ''" },
+                { "type": "rect", "rect": [12, 75, 40, 8], "bg": "{g} ? '#B45F72' : '#5398DB'", "radius": 4, "visible": "t_d_a{a} == ''" },
               ] },
               // Stats.
-              { "type": "group", "repeat": "5", "repeat_var": "s", "rect": [24, "344 + 40 * {s}", 648, 40], "children": [
-                { "type": "label", "rect": [0, 4, 60, 30], "text": "{=({s} == 0) ? 'St' : (({s} == 1) ? 'Ma' : (({s} == 2) ? 'En' : (({s} == 3) ? 'Ag' : 'Lu')))}", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
-                { "type": "label", "rect": [60, 4, 60, 30], "text": "{t_d_s{s}}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
-                { "type": "rect", "rect": [140, 13, 508, 14], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 7 },
-                { "type": "rect", "rect": [140, 13, "max(14, 508 * t_d_sf{s})", 14], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 7 },
+              { "type": "rect", "rect": [0, 212, 104, 212], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 10 },
+              { "type": "group", "repeat": "5", "repeat_var": "s", "rect": [0, "218 + 40 * {s}", 696, 40], "children": [
+                { "type": "label", "rect": [8, 0, 76, 40], "text": "{=({s} == 0) ? 'St' : (({s} == 1) ? 'Ma' : (({s} == 2) ? 'En' : (({s} == 3) ? 'Ag' : 'Lu')))}", "font": "assets/game/bt_font_label{g}.json", "size": 40, "text_align": "right" },
+                { "type": "label", "rect": [104, -2, 70, 44], "text": "{t_d_s{s}}", "font": "assets/game/bt_font_ink{g}.json", "size": 44, "text_align": "right" },
+                { "type": "rect", "rect": [188, 8, 484, 24], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 12 },
+                { "type": "rect", "rect": [191, 11, "max(18, 478 * t_d_sf{s})", 18], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 9 },
               ] },
-              { "type": "label", "rect": [40, 556, 300, 30], "text": "NEXT EXP", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
-              { "type": "label", "rect": [340, 556, 316, 30], "text": "{t_d_next}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "right" },
-              { "type": "rect", "rect": [24, 594, 648, 6], "bg": "{g} ? '#F07AA4' : '#4FA8F5'" },
-              // Skills.
-              { "type": "group", "repeat": "8", "repeat_var": "k", "rect": ["24 + 330 * ({k} % 2)", "616 + 52 * floor({k} / 2)", 318, 46], "children": [
-                { "type": "rect", "rect": [0, 0, 318, 46], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 4 },
-                { "type": "label", "rect": [0, 8, 318, 30], "text": "{t_d_sk{k}}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "center" },
+              // The Persona: level, name and arcana, its picture at the end.
+              { "type": "rect", "rect": [24, 440, 648, 124], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 10 },
+              { "type": "rect", "rect": [48, 486, 440, 8], "bg": "{g} ? '#FFE3F0' : '#75DEF6'", "radius": 4 },
+              { "type": "rect", "rect": [48, 550, 440, 8], "bg": "{g} ? '#FFE3F0' : '#75DEF6'", "radius": 4 },
+              { "type": "label", "rect": [60, 446, 50, 40], "text": "LV", "font": "assets/game/bt_font_soft{g}.json", "size": 40 },
+              { "type": "label", "rect": [100, 436, 70, 50], "text": "{t_d_plv}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "right" },
+              { "type": "label", "rect": [180, 434, 300, 54], "text": "{t_d_pname}", "font": "assets/game/bt_font_ink{g}.json", "size": 54, "text_align": "center", "scale_x": "t_d_pname_s", "origin": [0.5, 0.5] },
+              { "type": "label", "rect": [180, 498, 300, 50], "text": "{t_d_arc}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "center" },
+              { "type": "rect", "rect": [182, 510, 24, 24], "bg": "{g} ? '#FF7399' : '#2B96FD'", "radius": 12 },
+              { "type": "rect", "rect": [454, 510, 24, 24], "bg": "{g} ? '#FF7399' : '#2B96FD'", "radius": 12 },
+              { "type": "image", "rect": [503, 440, 169, 124], "src": "assets/game/ps_{t_d_pid}.png" },
+              // NEXT EXP, on its light rule.
+              { "type": "rect", "rect": [48, 616, 600, 10], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 5 },
+              { "type": "label", "rect": [72, 578, 260, 40], "text": "NEXT EXP", "font": "assets/game/bt_font_ink{g}.json", "size": 40 },
+              { "type": "label", "rect": [440, 572, 200, 50], "text": "{t_d_next}", "font": "assets/game/bt_font_ink{g}.json", "size": 50, "text_align": "right" },
+              // The eight skill slots, the left column first.
+              { "type": "group", "repeat": "8", "repeat_var": "k", "rect": ["24 + 330 * floor({k} / 4)", "640 + 48 * ({k} % 4)", 318, 42], "children": [
+                { "type": "rect", "rect": [0, 0, 318, 42], "bg": "{g} ? '#FFBFDB' : '#6AB0FD'", "radius": 6 },
+                { "type": "label", "rect": [0, -1, 318, 44], "text": "{t_d_sk{k}}", "font": "assets/game/bt_font_ink{g}.json", "size": 44, "text_align": "center" },
               ] },
               // Tactics: the protagonist gives his own orders.
-              { "type": "label", "rect": [24, 850, 180, 30], "text": "TACTICS", "font": "assets/game/font_home_acc{g}.json", "size": 52 },
-              { "type": "label", "rect": [200, 850, 472, 30], "text": "You command them directly", "font": "assets/game/font_home_ink{g}.json", "size": 52, "visible": "!t_d_tac_on" },
-              { "type": "group", "rect": [200, 836, 472, 60], "visible": "t_d_tac_on", "children": [
-                { "type": "rect", "rect": [0, 0, 60, 60], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 8, "on_tap": { "call": "tap_tactic", "args": [-1] } },
-                { "type": "shape", "rect": [0, 0, 60, 60], "antialias": true, "shapes": [ { "kind": "polygon", "points": [[38, 16], [20, 30], [38, 44]], "fill": "#F5B630" } ] },
-                { "type": "rect", "rect": [72, 0, 328, 60], "bg": "{g} ? '#FBC2D7' : '#8EC4FA'", "radius": 8 },
-                { "type": "label", "rect": [72, 14, 328, 30], "text": "{t_d_tac}", "font": "assets/game/font_home_ink{g}.json", "size": 52, "text_align": "center" },
-                { "type": "rect", "rect": [412, 0, 60, 60], "bg": "{g} ? '#7A1033' : '#00305A'", "radius": 8, "on_tap": { "call": "tap_tactic", "args": [1] } },
-                { "type": "shape", "rect": [412, 0, 60, 60], "antialias": true, "shapes": [ { "kind": "polygon", "points": [[22, 16], [40, 30], [22, 44]], "fill": "#F5B630" } ] },
+              { "type": "label", "rect": [24, 830, 180, 40], "text": "TACTICS", "font": "assets/game/bt_font_ink{g}.json", "size": 40 },
+              { "type": "label", "rect": [200, 836, 472, 44], "text": "You command them directly", "font": "assets/game/bt_font_ink{g}.json", "size": 40, "visible": "!t_d_tac_on" },
+              { "type": "group", "rect": [212, 824, 460, 50], "visible": "t_d_tac_on", "children": [
+                { "type": "rect", "rect": [0, 0, 460, 50], "bg": "{g} ? '#6B010A' : '#003A5C'", "radius": 8 },
+                { "type": "label", "rect": [48, 6, 364, 40], "text": "{t_d_tac}", "font": "assets/game/bt_font_gold{g}.json", "size": 38, "text_align": "center" },
+                { "type": "image", "rect": [12, 10, 34, 30], "src": "assets/game/bt_arrow_l.png", "fill": "stretch", "tint": "{g} ? '#FFDE00' : '#FFC348'" },
+                { "type": "image", "rect": [414, 10, 34, 30], "src": "assets/game/bt_arrow_r.png", "fill": "stretch", "tint": "{g} ? '#FFDE00' : '#FFC348'" },
+                { "type": "rect", "rect": [0, 0, 230, 50], "on_tap": { "call": "tap_tactic", "args": [-1] } },
+                { "type": "rect", "rect": [230, 0, 230, 50], "on_tap": { "call": "tap_tactic", "args": [1] } },
               ] },
             ] },
+            // The help line, as the battle pages have one.
+            { "type": "rect", "rect": [26, 1036, 16, 16], "bg": "{g} ? '#6B010A' : '#003A5C'" },
+            { "type": "label", "rect": [62, 1022, 680, 44], "font": "assets/game/bt_font_ink{g}.json", "size": 44,
+              "text": "{=t_sel >= 0 ? 'Tap the panel to close it.' : 'Tap a member to look at them.'}" },
           ] },
         ] },
         // ---- Battles in Tartarus (scripts/battle.lua), in place of the Tartarus screen: pages in the camp menu's
