@@ -9,7 +9,8 @@
 --   pc_<id>.png       its head and shoulders for the Tartarus screen's party cards (p3p_tartarus.py, card_head)
 --
 -- The rest are scripts/art_menus.lua's (the menus' and screens' pictures), scripts/art_titles.lua's (the battle
--- pages' titles and the RESULT screen's words) and scripts/art_fonts.lua's (the fonts).
+-- pages' titles and the RESULT screen's words), scripts/art_screens.lua's (the title's, Config's and the home
+-- screen's pieces and the clock's numerals) and scripts/art_fonts.lua's (the fonts).
 
 local cri = pack.require("scripts/cri")
 
@@ -17,6 +18,7 @@ local U = pack.require("scripts/art_util")
 local menus = pack.require("scripts/art_menus")
 local fonts = pack.require("scripts/art_fonts")
 local titles = pack.require("scripts/art_titles")
+local screens = pack.require("scripts/art_screens")
 local round, smoothstep, bbox, centre, mask, lit = U.round, U.smoothstep, U.bbox, U.centre, U.mask, U.lit
 local lut = U.lut
 
@@ -190,5 +192,5 @@ function provide(path)
     if id then return headshot(tonumber(id)) end
     id = name:match("^pc_(%d+)$")
     if id then return card_head(tonumber(id)) end
-    return menus.provide(name) or titles.provide(name, ext) or fonts.provide(name, ext)
+    return menus.provide(name) or screens.provide(name) or titles.provide(name, ext) or fonts.provide(name, ext)
 end
