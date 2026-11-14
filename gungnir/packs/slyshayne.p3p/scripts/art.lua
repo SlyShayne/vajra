@@ -173,7 +173,7 @@ end
 function provide(path)
     local name, ext = path:match("^assets/game/(.+)%.(%a+)$")
     if not name then return nil end
-    if ext ~= "png" or name:find("font") then return fonts.provide(name, ext) end
+    if ext ~= "png" or name:find("font") then return fonts.provide(name, ext) or titles.provide(name, ext) end
     local id, g = name:match("^pf_(%d+)_c([01])$")
     if id then
         local sq = square(tonumber(id))
@@ -190,5 +190,5 @@ function provide(path)
     if id then return headshot(tonumber(id)) end
     id = name:match("^pc_(%d+)$")
     if id then return card_head(tonumber(id)) end
-    return menus.provide(name) or titles.provide(name)
+    return menus.provide(name) or titles.provide(name, ext)
 end
