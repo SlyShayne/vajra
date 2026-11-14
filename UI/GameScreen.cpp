@@ -677,6 +677,8 @@ void GameScreen::CreateSettingsViews(UI::ViewGroup *rightColumn) {
 					selected = (int)i + 2;
 				}
 			}
+			// Last, picking a zip from anywhere: easier on a handheld than copying it to the memory stick.
+			items.push_back(std::string(ga->T("Import pack from zip...")));
 			ListPopupScreen *popup = new ListPopupScreen(ga->T("Companion pack"), items, selected, [this, discId, packs](int index) {
 				if (index == 0) {
 					GungnirHost_SetChoiceForGame(discId, GUNGNIR_CHOICE_AUTO);
@@ -684,6 +686,22 @@ void GameScreen::CreateSettingsViews(UI::ViewGroup *rightColumn) {
 					GungnirHost_SetChoiceForGame(discId, GUNGNIR_CHOICE_NONE);
 				} else if (index - 2 < (int)packs.size()) {
 					GungnirHost_SetChoiceForGame(discId, packs[index - 2].folder);
+				} else {
+					auto ga = GetI18NCategory(I18NCat::GAME);
+					System_BrowseForFile(GetRequesterToken(), ga->T("Import pack from zip..."), BrowseFileType::ZIP, [this](std::string_view value, int) {
+						if (value.empty()) {
+							return;
+						}
+						auto ga = GetI18NCategory(I18NCat::GAME);
+						std::string name, error;
+						if (GungnirHost_ImportPack(std::string(value), &name, &error)) {
+							g_OSD.Show(OSDType::MESSAGE_SUCCESS, ApplySafeSubstitutions(ga->T("Imported %1"), name));
+						} else {
+							g_OSD.Show(OSDType::MESSAGE_ERROR, ga->T("Couldn't import the pack"), error);
+						}
+						RecreateViews();
+					});
+					return;
 				}
 				RecreateViews();
 			});

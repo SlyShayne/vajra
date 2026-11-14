@@ -347,6 +347,32 @@ bool CopyTree(const Path &from, const Path &to, uint64_t *total) {
 	return true;
 }
 
+// Copies a file byte by byte, either end a path or a content URI, under a name of our choosing (File::Copy
+// between content URIs keeps the source's name).
+bool CopyFileBytes(const Path &from, const Path &to) {
+	FILE *in = File::OpenCFile(from, "rb");
+	FILE *out = in ? File::OpenCFile(to, "wb") : nullptr;
+	bool ok = in && out;
+	uint64_t total = 0;
+	std::vector<char> buffer(256 * 1024);
+	while (ok) {
+		const size_t n = fread(buffer.data(), 1, buffer.size(), in);
+		if (n == 0) {
+			ok = !ferror(in);
+			break;
+		}
+		total += n;
+		ok = total <= MAX_PACK_BYTES && fwrite(buffer.data(), 1, n, out) == n;
+	}
+	if (out && fclose(out) != 0) {
+		ok = false;
+	}
+	if (in) {
+		fclose(in);
+	}
+	return ok;
+}
+
 // A name inside a zip that stays inside the folder it's unpacked to.
 bool IsSafeZipName(const std::string &name) {
 	if (name.empty() || name[0] == '/' || name.find('\\') != std::string::npos || name.find(':') != std::string::npos) {
@@ -881,6 +907,64 @@ std::vector<GungnirPackEntry> GungnirHost_PacksForGame(const std::string &discId
 		SyncPacks();
 	}
 	return PacksForGame(game);
+}
+
+bool GungnirHost_ImportPack(const std::string &zipPath, std::string *packName, std::string *error) {
+	if (g_appRoot.empty() || g_gameRunning.load()) {
+		*error = "a game is running";
+		return false;
+	}
+	const Path drop(GungnirHost_DropFolder());
+	if (drop.empty()) {
+		*error = "no memory stick folder";
+		return false;
+	}
+	// Copied to the app's own folder first (libzip can't open a content URI), then unpacked there to check it
+	// holds a pack and to name the copy in the drop folder after it.
+	const Path local = AppPath("packs") / ".import.zip";
+	const Path temp = AppPath("packs") / INSTALLING;
+	if (!CopyFileBytes(Path(zipPath), local)) {
+		File::Delete(local, true);
+		*error = "couldn't read the zip";
+		return false;
+	}
+	DeleteIfThere(temp);
+	if (!UnzipTo(local, temp, error)) {
+		DeleteIfThere(temp);
+		File::Delete(local, true);
+		return false;
+	}
+	std::string id, name;
+	bool found = ReadPackInfo(temp, &id, &name);
+	if (!found) {
+		std::vector<File::FileInfo> roots;
+		File::GetFilesInDir(temp, &roots);
+		std::sort(roots.begin(), roots.end(), [](const File::FileInfo &a, const File::FileInfo &b) { return a.name < b.name; });
+		for (const auto &root : roots) {
+			if (root.isDirectory && ReadPackInfo(root.fullName, &id, &name)) {
+				found = true;
+				break;
+			}
+		}
+	}
+	DeleteIfThere(temp);
+	if (!found || !IsSafeId(id)) {
+		File::Delete(local, true);
+		*error = "no pack (package.json with an id) in the zip";
+		return false;
+	}
+	// Into the drop folder as <id>.zip, replacing an earlier import, so it stays installed as dropped packs do.
+	File::CreateFullPath(drop);
+	const bool ok = CopyFileBytes(local, drop / (id + ".zip"));
+	File::Delete(local, true);
+	if (!ok) {
+		*error = "couldn't copy the zip to " + drop.ToVisualString();
+		return false;
+	}
+	INFO_LOG(Log::System, "Gungnir: imported %s as %s.zip", zipPath.c_str(), id.c_str());
+	SyncPacks();
+	*packName = name;
+	return true;
 }
 
 std::string GungnirHost_ChoiceForGame(const std::string &discId) {

@@ -43,6 +43,9 @@ struct GungnirPackEntry {
 // [sync] first brings packs in from the drop folder; that's skipped while a game runs, as it may
 // uninstall packs.
 std::vector<GungnirPackEntry> GungnirHost_PacksForGame(const std::string &discId, bool sync);
+// Copies a pack zip the player picked (a path or content URI) into the drop folder as <pack id>.zip,
+// replacing an earlier one, and installs it. [packName] is its package.json name. Not while a game runs.
+bool GungnirHost_ImportPack(const std::string &zipPath, std::string *packName, std::string *error);
 // A game's choice: GUNGNIR_CHOICE_AUTO (the first pack that lists it), GUNGNIR_CHOICE_NONE, or a folder.
 extern const char *const GUNGNIR_CHOICE_AUTO;
 extern const char *const GUNGNIR_CHOICE_NONE;
