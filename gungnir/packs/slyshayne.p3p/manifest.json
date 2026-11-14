@@ -8,6 +8,8 @@
 // as is Config's, built from your own dump with gungnir/tools/p3p_assets.py.
 {
   "script": "scripts/main.lua",
+  // The Personas' pictures, made from the player's disc when a page first shows one (scripts/art.lua).
+  "art": { "script": "scripts/art.lua", "paths": ["assets/game/"] },
   "update_hz": 60,
   "values": {
     "screen": { "state": "idle" },
