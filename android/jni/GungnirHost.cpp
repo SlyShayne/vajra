@@ -704,6 +704,7 @@ void Stop() {
 //   dump <address> <size> <file>   copies game memory (hex address and size) to <appRoot>/dev/<file>
 //   press <button> <vblanks>       presses a PSP button: up down left right cross circle square
 //                                  triangle l r start select
+//   stats                          the companion's frame times (gn_runtime_stats)
 uint64_t g_devVblanks = 0;
 
 u32 DevButton(const std::string &name) {
@@ -759,6 +760,13 @@ void DevCommands() {
 		} else if (sscanf(line.c_str(), "press %63s %d", arg, &frames) == 2 && DevButton(arg) && frames > 0 && frames <= 600) {
 			__CtrlPressFor(DevButton(arg), frames);
 			out += "pressed " + line + "\n";
+		} else if (line == "stats") {
+			const GnRenderStats s = gn_runtime_stats();
+			char text[256];
+			snprintf(text, sizeof(text), "frames %llu presented %llu draw %.2f max %.2f (build %.2f layout %.2f paint %.2f) present %.2f max %.2f tick %.2f max %.2f lua %.2f fps %.1f\n",
+				(unsigned long long)s.frames, (unsigned long long)s.presented, s.drawMsAvg, s.drawMsMax, s.buildMs, s.layoutMs, s.paintMs,
+				s.presentMsAvg, s.presentMsMax, s.tickMsAvg, s.tickMsMax, s.luaMsAvg, s.fps);
+			out += text;
 		} else if (sscanf(line.c_str(), "%15s", verb) == 1) {
 			out += "unknown: " + line + "\n";
 		}
