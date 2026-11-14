@@ -7,27 +7,16 @@
 --   pf_<id>_c<g>.png  its flat light copy, lit the same way
 --   ps_<id>.png       its head for the home screen's Persona panel (p3p_home.py, headshot)
 --   pc_<id>.png       its head and shoulders for the Tartarus screen's party cards (p3p_tartarus.py, card_head)
+--
+-- The rest are scripts/art_menus.lua's (the menus' and screens' pictures) and scripts/art_fonts.lua's (the fonts).
 
 local cri = pack.require("scripts/cri")
 
--- Python's round(): halves to even.
-local function round(x)
-    local f = math.floor(x)
-    local d = x - f
-    if d > 0.5 or (d == 0.5 and f % 2 == 1) then return f + 1 end
-    return f
-end
-
-local function smoothstep(t)
-    t = math.max(0.0, math.min(1.0, t))
-    return t * t * (3 - 2 * t)
-end
-
-local function lut(f)
-    local t = {}
-    for v = 0, 255 do t[v + 1] = f(v) end
-    return t
-end
+local U = pack.require("scripts/art_util")
+local menus = pack.require("scripts/art_menus")
+local fonts = pack.require("scripts/art_fonts")
+local round, smoothstep, bbox, centre, mask, lit = U.round, U.smoothstep, U.bbox, U.centre, U.mask, U.lit
+local lut = U.lut
 
 local CLEAN = lut(function(v) return v >= 12 and v or 0 end)  -- the background isn't quite 0
 local SOLID = lut(function(v) return v > 40 and 255 or 0 end)
@@ -51,41 +40,9 @@ local function body(im)
     return im:copy():map("a", SOLID):filter("min", 11)
 end
 
--- Pillow's getbbox, as x0, y0, x1, y1 with x1 and y1 past the edge.
-local function bbox(im)
-    local x, y, w, h = im:bbox()
-    if not x then return nil end
-    return x, y, x + w, y + h
-end
-
--- The centre x of a mask's ink in the band x0..x1, y..y + h.
-local function centre(mask, x0, x1, y, h)
-    local cols = mask:sums("a", x0, y, x1 - x0, h, "columns")
-    local total, moment = 0, 0
-    for i, c in ipairs(cols) do
-        total = total + c
-        moment = moment + (i - 1) * c
-    end
-    return x0 + moment / (total == 0 and 1 or total)
-end
-
--- A w x h alpha mask, each pixel f(x, y) (0 to 255).
-local function mask(w, h, f)
-    local rows = {}
-    for y = 0, h - 1 do
-        local row = {}
-        for x = 0, w - 1 do row[x + 1] = string.char(255, 255, 255, f(x, y)) end
-        rows[y + 1] = table.concat(row)
-    end
-    return image.from_rgba(w, h, table.concat(rows))
-end
-
 -- ---- pf: the battle pages ----------------------------------------------------------------------------------
 
--- The menu's layer over the art adds LIGHT[g] times its strength, (x * GROW[1] + y * GROW[2] - GROW[3]) / 150 at
--- (x, y) on the screen; ART_AT and ART_COPY_AT are where the manifest draws the Persona and its copy.
-local LIGHT = { { 49, 23, 560 }, { 0xFF, 0x00, 0x96 } }
-local GROW = { 0.0375 * 1920 / 1240, 0.0875, 72 }
+-- Where the manifest draws the Persona and its flat light copy (p3p_battle.py).
 local ART_AT, ART_COPY_AT = { 440, 140, 1000, 1000 }, { 400, 170, 1000, 1000 }
 local ART_COPY = { { 0x4F, 0xA3, 0xFD }, { 0xFF, 0x9B, 0xC8 } }
 
@@ -94,38 +51,7 @@ local function square(id)
     if not im then return nil end
     local x0, y0, x1, y1 = bbox(im)
     if not x0 then return nil end
-    im = im:crop(x0, y0, x1 - x0, y1 - y0)
-    local w, h = im:size()
-    local side = math.max(w, h)
-    local sq = image.new(side, side)
-    sq:paste(im, (side - w) // 2, side - h)
-    return sq
-end
-
--- The picture with protagonist g's light added, drawn at [at]; in the flat colour [flat] if given.
-local function lit(g, im, at, flat)
-    local w, h = im:size()
-    local s = im:rgba()
-    local light = LIGHT[g + 1]
-    local kx = {}
-    for x = 0, w - 1 do kx[x] = (at[1] + (x + 0.5) * at[3] / w) * GROW[1] end
-    local rows = {}
-    local byte, char, max, min = string.byte, string.char, math.max, math.min
-    for y = 0, h - 1 do
-        local ky = (at[2] + (y + 0.5) * at[4] / h) * GROW[2] - GROW[3]
-        local row = {}
-        local i = y * w * 4 + 1
-        for x = 0, w - 1 do
-            local r, gr, b, a = byte(s, i, i + 3)
-            if flat then r, gr, b = flat[1], flat[2], flat[3] end
-            local k = max(0, kx[x] + ky) / 150
-            row[x + 1] = char(min(255, round(r + k * light[1])), min(255, round(gr + k * light[2])),
-                min(255, round(b + k * light[3])), a)
-            i = i + 4
-        end
-        rows[y + 1] = table.concat(row)
-    end
-    return image.from_rgba(w, h, table.concat(rows))
+    return U.square(im:crop(x0, y0, x1 - x0, y1 - y0), "bottom")
 end
 
 -- ---- ps: the home screen's Persona panel ---------------------------------------------------------------------
@@ -243,8 +169,9 @@ end
 -- ---- the pictures by name -------------------------------------------------------------------------------------
 
 function provide(path)
-    local name = path:match("^assets/game/(.+)%.png$")
+    local name, ext = path:match("^assets/game/(.+)%.(%a+)$")
     if not name then return nil end
+    if ext ~= "png" or name:find("font") then return fonts.provide(name, ext) end
     local id, g = name:match("^pf_(%d+)_c([01])$")
     if id then
         local sq = square(tonumber(id))
@@ -261,5 +188,5 @@ function provide(path)
     if id then return headshot(tonumber(id)) end
     id = name:match("^pc_(%d+)$")
     if id then return card_head(tonumber(id)) end
-    return nil
+    return menus.provide(name)
 end

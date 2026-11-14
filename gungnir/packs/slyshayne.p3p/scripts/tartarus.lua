@@ -74,8 +74,16 @@ local COLOURS = {
     [1] = { cell = "#FBC2D7" },
 }
 
-local okMetrics, METRICS = pcall(pack.require, "assets/game/font_home_metrics")
-if not okMetrics then METRICS = nil end
+-- The art script makes them from the disc, so they may not be there yet: asked again now and then until they are.
+local METRICS, metricsTries = nil, 0
+local function metrics()
+    if not METRICS and metricsTries % 60 == 0 then
+        local ok, m = pcall(pack.require, "assets/game/font_home_metrics")
+        if ok then METRICS = m end
+    end
+    metricsTries = metricsTries + 1
+    return METRICS
+end
 
 local frame = 0
 local sel = nil         -- the member whose panel is open (0 the protagonist), or none
@@ -100,9 +108,10 @@ local function floorNumber()
 end
 
 local function textWidth(text, size)
-    if not METRICS then return #text * size * 0.4 end
+    local m = metrics()
+    if not m then return #text * size * 0.4 end
     local w = 0
-    for k = 1, #text do w = w + (METRICS[text:byte(k)] or 20) end
+    for k = 1, #text do w = w + (m[text:byte(k)] or 20) end
     return w * size / 52
 end
 

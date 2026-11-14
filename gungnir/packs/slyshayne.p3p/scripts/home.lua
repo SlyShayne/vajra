@@ -43,8 +43,16 @@ local PERSONA_EXP, PERSONA_DATA = 0x08BA99A0, 0x08C40CDC
 local LINK_PERSON = 40
 local BUSTS_HIS, BUSTS_HERS = 0x08BE16E0, 0x08BE1724
 -- Text that would run past its box is shrunk to fit: each letter's advance at size 52 (p3p_home.py).
-local okMetrics, METRICS = pcall(pack.require, "assets/game/font_home_metrics")
-if not okMetrics then METRICS = nil end
+-- The art script makes them from the disc, so they may not be there yet: asked again now and then until they are.
+local METRICS, metricsTries = nil, 0
+local function metrics()
+    if not METRICS and metricsTries % 60 == 0 then
+        local ok, m = pcall(pack.require, "assets/game/font_home_metrics")
+        if ok then METRICS = m end
+    end
+    metricsTries = metricsTries + 1
+    return METRICS
+end
 
 -- The social stats' ranks: a rank is passed once the points reach the sum of its steps (from the game's table,
 -- read by 0x08A5D4DC); six ranks each, named as the game names them.
@@ -83,9 +91,10 @@ end
 
 -- The scale that fits [text] at [size] into [width] px (at most 1).
 local function fitScale(text, size, width)
-    if not METRICS then return 1 end
+    local m = metrics()
+    if not m then return 1 end
     local w = 0
-    for k = 1, #text do w = w + (METRICS[text:byte(k)] or 20) end
+    for k = 1, #text do w = w + (m[text:byte(k)] or 20) end
     w = w * size / 52
     return w > width and width / w or 1
 end
