@@ -75,6 +75,17 @@ function U.solid(im, rgb)
     return image.new(w, h, rgb[1], rgb[2], rgb[3], 255):multiply("a", im)
 end
 
+-- White with a hard smooth edge: the alpha blurred and cut again steeply at [edge] (p3p_battle.py, clean).
+function U.clean(im, blur, edge)
+    local t = (edge or 0.5) * 255
+    local steep = U.lut(function(v)
+        if v < t - 24 then return 0 end
+        if v > t + 24 then return 255 end
+        return round((v - t + 24) * 255 / 48)
+    end)
+    return U.solid(im:blur(blur):map("a", steep))
+end
+
 -- Into a w x h box, keeping its shape, at the bottom middle (p3p_home.py, fit).
 function U.fit_box(im, w, h)
     local iw, ih = im:size()

@@ -183,16 +183,7 @@ local HERO_AT = { 600, 250, 860, 860 }
 local HEROES = { [1] = { "data/init_2.bin", "c_cha01a" }, [99] = { "data/init_2F.bin", "c_cha99a" } }
 local HERO_SOLID = U.lut(function(v) return v > 60 and 255 or 0 end)
 
--- White with a hard smooth edge: the alpha blurred and cut again steeply at [edge] (p3p_battle.py, clean).
-local function clean(im, blur, edge)
-    local t = (edge or 0.5) * 255
-    local steep = U.lut(function(v)
-        if v < t - 24 then return 0 end
-        if v > t + 24 then return 255 end
-        return round((v - t + 24) * 255 / 48)
-    end)
-    return U.solid(im:blur(blur):map("a", steep))
-end
+local clean = U.clean
 
 local function bt_aff(k)
     local i = AFFINITY_SPRITES[k + 1]
@@ -357,5 +348,8 @@ function M.provide(name)
     if who then return orpheus(who, kind) end
     return nil
 end
+
+-- The camp menu's sprite [i] (0-based), for art_titles.lua.
+M.cut = cut
 
 return M

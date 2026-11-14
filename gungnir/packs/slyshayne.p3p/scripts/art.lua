@@ -8,13 +8,15 @@
 --   ps_<id>.png       its head for the home screen's Persona panel (p3p_home.py, headshot)
 --   pc_<id>.png       its head and shoulders for the Tartarus screen's party cards (p3p_tartarus.py, card_head)
 --
--- The rest are scripts/art_menus.lua's (the menus' and screens' pictures) and scripts/art_fonts.lua's (the fonts).
+-- The rest are scripts/art_menus.lua's (the menus' and screens' pictures), scripts/art_titles.lua's (the battle
+-- pages' titles and the RESULT screen's words) and scripts/art_fonts.lua's (the fonts).
 
 local cri = pack.require("scripts/cri")
 
 local U = pack.require("scripts/art_util")
 local menus = pack.require("scripts/art_menus")
 local fonts = pack.require("scripts/art_fonts")
+local titles = pack.require("scripts/art_titles")
 local round, smoothstep, bbox, centre, mask, lit = U.round, U.smoothstep, U.bbox, U.centre, U.mask, U.lit
 local lut = U.lut
 
@@ -188,5 +190,5 @@ function provide(path)
     if id then return headshot(tonumber(id)) end
     id = name:match("^pc_(%d+)$")
     if id then return card_head(tonumber(id)) end
-    return menus.provide(name)
+    return menus.provide(name) or titles.provide(name)
 end
