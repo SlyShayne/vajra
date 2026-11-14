@@ -190,5 +190,5 @@ function provide(path)
     if id then return headshot(tonumber(id)) end
     id = name:match("^pc_(%d+)$")
     if id then return card_head(tonumber(id)) end
-    return menus.provide(name) or titles.provide(name, ext)
+    return menus.provide(name) or titles.provide(name, ext) or fonts.provide(name, ext)
 end

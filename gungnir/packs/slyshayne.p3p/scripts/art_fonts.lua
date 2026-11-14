@@ -4,6 +4,7 @@
 --   font_home_<colour>.png/.json          the home screen, in its colours (p3p_home.py)
 --   font_home_metrics.lua                 each letter's advance, for shrinking text to fit (p3p_home.py)
 --   bt_font_<role><0|1>.png/.json         the battle pages' text, his and hers (p3p_battle.py)
+--   cfg_label_N.png, cfg_help_N.png       the Config screen's row names and help lines (p3p_assets.py)
 --
 -- All are one sheet of the game's font/font0.fnt (in data/init.bin), tinted. The font file: a u16 glyph count at
 -- 0x0e, a u32 at 0x60 giving the size of the (ink left, ink right) table after it, then (after padding) a
@@ -81,14 +82,27 @@ end
 
 -- ---- the sheet ------------------------------------------------------------------------------------------------
 
+-- Glyph [n] of the font (character 0x20 + n) as the game draws it: 32x32, white, its 16 levels through FONT_ALPHA.
+local glyph_image
+local function glyph_at(n)
+    if not glyph_image then
+        local glyph = decoder(cri.pac(cri.read("data/init.bin"))["font/font0.fnt"])
+        local palette = {}
+        for i = 1, 16 do palette[i] = string.char(255, 255, 255, FONT_ALPHA[i]) end
+        palette = table.concat(palette)
+        local cache = {}
+        glyph_image = function(k)
+            cache[k] = cache[k] or image.from_indexed(32, 32, 4, glyph(k), palette)
+            return cache[k]
+        end
+    end
+    return glyph_image(n)
+end
+
 local built
 -- The white sheet and the font's description (as p3p_font.py's build), made once.
 local function sheet()
     if built then return built end
-    local glyph = decoder(cri.pac(cri.read("data/init.bin"))["font/font0.fnt"])
-    local palette = {}
-    for i = 1, 16 do palette[i] = string.char(255, 255, 255, FONT_ALPHA[i]) end
-    palette = table.concat(palette)
     local cell = round(32 * GLYPH_SCALE)
     local count = LAST - FIRST + 1
     local rows = (count + COLUMNS - 1) // COLUMNS
@@ -101,7 +115,7 @@ local function sheet()
         if ch == " " then
             alpha = image.new(32, 32)  -- the game's space is a faint dot, not drawn
         else
-            alpha = image.from_indexed(32, 32, 4, glyph(i), palette)
+            alpha = glyph_at(i)
         end
         local x, _, w = alpha:bbox()
         local l, r = 13, 19  -- the space's ink
@@ -158,6 +172,48 @@ local function describe(path)
     }, "\n") .. "\n"
 end
 
+-- ---- Config's text (p3p_assets.py, config) --------------------------------------------------------------------
+
+-- Config draws its text a letter at a time from the same font, at 0.82 of the second screen's 4x.
+local CFG_SCALE = 0.82 * 4
+local CFG_GAP = 1.4 * 4
+local CFG_LINE = 13 * 4
+local CFG_PAD = 16  -- the first letter's ink starts this far into the picture
+local CFG_ROWS = { "Voices", "Auto Text", "Cursor Memory", "Tactics Memory", "Invert Rotation", "Data Install", "Confirm" }
+local CFG_HELP = {
+    { "Turn event voices", "ON/OFF" },
+    { "Auto advance text", "during voiced events" },
+    { "Remember the cursor position", "during battle" },
+    { "Remember Tactics settings", "after battles" },
+    { "Invert the rotation", "of the battle command menu" },
+    { "Turn Data Install", "ON/OFF" },
+    { "Confirm the settings", "and return to the game" },
+}
+
+-- Lines as the game lays them out: each letter's ink follows the last one's, CFG_GAP apart.
+local function cfg_text(lines)
+    local cell = round(32 * CFG_SCALE)
+    local placed, width = {}, 0
+    for row, line in ipairs(lines) do
+        local pen = CFG_PAD + 0.0
+        for k = 1, #line do
+            local ch = line:byte(k)
+            local g = glyph_at(ch - FIRST)
+            local x0, _, w = g:bbox()
+            -- The space the game draws is a narrower dot than the font's: its ink spans 13 to 19.
+            local left, right = 13, 19
+            if x0 and ch ~= 32 then left, right = x0, x0 + w end
+            local x = pen - left * CFG_SCALE
+            if ch ~= 32 then placed[#placed + 1] = { g, round(x), (row - 1) * CFG_LINE } end
+            pen = x + right * CFG_SCALE + CFG_GAP
+        end
+        width = math.max(width, math.floor(pen) + CFG_PAD)
+    end
+    local out = image.new(width, cell + CFG_LINE * (#lines - 1))
+    for _, p in ipairs(placed) do out:paste(p[1]:resize(cell, cell, "bilinear"), p[2], p[3]) end
+    return out
+end
+
 -- ---- by name --------------------------------------------------------------------------------------------------
 
 -- The colour of font [name] (font_msg_white, bt_font_ink0, ...), or nil for none of these.
@@ -178,6 +234,10 @@ function M.provide(name, ext)
         return "-- The home screen font's advances by character code, in pixels at size 52 (art_fonts.lua).\n"
             .. "return { " .. table.concat(pairs_, ", ") .. " }\n"
     end
+    local row = name:match("^cfg_label_(%d)$")
+    if row and ext == "png" then return CFG_ROWS[tonumber(row) + 1] and cfg_text({ CFG_ROWS[tonumber(row) + 1] }) end
+    row = name:match("^cfg_help_(%d)$")
+    if row and ext == "png" then return CFG_HELP[tonumber(row) + 1] and cfg_text(CFG_HELP[tonumber(row) + 1]) end
     local rgb = colour(name)
     if not rgb then return nil end
     if ext == "json" then return describe("assets/game/" .. name .. ".png") end
