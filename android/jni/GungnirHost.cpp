@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <vector>
@@ -38,8 +39,11 @@
 #include "Core/Config.h"
 #include "Core/Core.h"
 #include "Core/ELF/ParamSFO.h"
+#include "Core/FileSystems/BlockDevices.h"
+#include "Core/FileSystems/ISOFileSystem.h"
 #include "Core/HLE/sceCtrl.h"
 #include "Core/HLE/sceDisplay.h"
+#include "Core/Loaders.h"
 #include "Core/MIPS/MIPS.h"
 #include "Core/MemMap.h"
 #include "Core/SaveState.h"
@@ -183,6 +187,133 @@ void MakeGameId(const std::string &discId, GnGameId *id) {
 	id->code[n] = '\0';
 }
 
+// ---- disc files (GN_CAP_DISC_FILES) ----
+
+// The game's disc for a pack's art script, read on Core's art worker thread. It has a reader of its own (the
+// game's file system belongs to the emu thread), opened on the first read so starting a pack costs nothing.
+// A game started from a folder is read from the folder.
+class DiscFiles {
+public:
+	void Reset(const Path &game) {
+		std::lock_guard<std::mutex> guard(lock_);
+		fs_.reset();
+		device_.reset();
+		loader_.reset();
+		game_ = game;
+		tried_ = false;
+	}
+
+	int64_t Size(const char *path) {
+		std::lock_guard<std::mutex> guard(lock_);
+		if (File::IsDirectory(game_)) {
+			File::FileInfo info;
+			return File::GetFileInfo(game_ / path, &info) && !info.isDirectory ? (int64_t)info.size : -1;
+		}
+		if (!Open()) {
+			return -1;
+		}
+		PSPFileInfo info = fs_->GetFileInfo(std::string("/") + path);
+		return info.exists && info.type == FILETYPE_NORMAL ? info.size : -1;
+	}
+
+	int64_t Read(const char *path, uint64_t offset, void *out, size_t size) {
+		std::lock_guard<std::mutex> guard(lock_);
+		if (File::IsDirectory(game_)) {
+			FILE *f = File::OpenCFile(game_ / path, "rb");
+			if (!f) {
+				return -1;
+			}
+			int64_t got = -1;
+			if (fseeko(f, (off_t)offset, SEEK_SET) == 0) {
+				got = (int64_t)fread(out, 1, size, f);
+			}
+			fclose(f);
+			return got;
+		}
+		if (!Open()) {
+			return -1;
+		}
+		PSPFileInfo info = fs_->GetFileInfo(std::string("/") + path);
+		if (!info.exists || info.type != FILETYPE_NORMAL || !info.isOnSectorSystem) {
+			return -1;
+		}
+		if (offset >= (uint64_t)info.size) {
+			return 0;
+		}
+		size = (size_t)std::min<uint64_t>(size, (uint64_t)info.size - offset);
+		// A file on a disc image is in consecutive sectors from its first.
+		const uint64_t start = (uint64_t)info.startSector * 2048 + offset;
+		u8 *dst = (u8 *)out;
+		size_t done = 0;
+		u8 block[2048];
+		while (done < size) {
+			const uint64_t at = start + done;
+			const u32 sector = (u32)(at / 2048);
+			const size_t skip = (size_t)(at % 2048);
+			const size_t n = std::min(size - done, (size_t)2048 - skip);
+			if (skip == 0 && n == 2048 && size - done >= 2048) {
+				// Whole sectors straight into the output.
+				const int count = (int)std::min<size_t>((size - done) / 2048, 256);
+				if (!device_->ReadBlocks(sector, count, dst + done)) {
+					return -1;
+				}
+				done += (size_t)count * 2048;
+				continue;
+			}
+			if (!device_->ReadBlock((int)sector, block)) {
+				return -1;
+			}
+			memcpy(dst + done, block + skip, n);
+			done += n;
+		}
+		return (int64_t)done;
+	}
+
+private:
+	bool Open() {
+		if (fs_) {
+			return true;
+		}
+		if (tried_ || game_.empty()) {
+			return false;
+		}
+		tried_ = true;
+		loader_.reset(ConstructFileLoader(game_));
+		if (!loader_ || !loader_->Exists()) {
+			WARN_LOG(Log::System, "Gungnir: can't open %s for the pack's art", game_.c_str());
+			loader_.reset();
+			return false;
+		}
+		std::string error;
+		device_.reset(ConstructBlockDevice(loader_.get(), &error));
+		if (!device_) {
+			WARN_LOG(Log::System, "Gungnir: %s isn't a disc image the pack's art can read: %s", game_.c_str(), error.c_str());
+			loader_.reset();
+			return false;
+		}
+		fs_ = std::make_unique<ISOFileSystem>(&handles_, device_);
+		return true;
+	}
+
+	std::mutex lock_;
+	Path game_;
+	bool tried_ = false;
+	std::unique_ptr<FileLoader> loader_;
+	std::shared_ptr<BlockDevice> device_;
+	SequentialHandleAllocator handles_;
+	std::unique_ptr<ISOFileSystem> fs_;
+};
+
+DiscFiles g_disc;
+
+int64_t HostDiscSize(void *, const char *path) {
+	return g_disc.Size(path);
+}
+
+int64_t HostDiscRead(void *, const char *path, uint64_t offset, void *out, size_t size) {
+	return g_disc.Read(path, offset, out, size);
+}
+
 void FillCore() {
 	// Packs may change user RAM, where game data lives. The rest is there to read.
 	g_regions[0] = {"ram", PSP_GetUserMemoryBase(), PSP_GetUserMemoryEnd() - PSP_GetUserMemoryBase(), true, false};
@@ -192,9 +323,13 @@ void FillCore() {
 
 	memset(&g_core, 0, sizeof(g_core));
 	MakeGameId(g_paramSFO.GetDiscID(), &g_core.id);
-	// None of the GBA ones. Input, so a pack's touch menu can press the game's buttons.
-	g_core.capabilities = GN_CAP_INPUT;
+	// None of the GBA ones. Input, so a pack's touch menu can press the game's buttons, and the disc's
+	// files, so its art script can make the game's pictures.
+	g_core.capabilities = GN_CAP_INPUT | GN_CAP_DISC_FILES;
 	g_core.buttonsSet = HostButtonsSet;
+	g_core.discSize = HostDiscSize;
+	g_core.discRead = HostDiscRead;
+	g_disc.Reset(PSP_CoreParameter().fileToStart);
 	g_core.regions = g_regions;
 	g_core.regionCount = sizeof(g_regions) / sizeof(g_regions[0]);
 	g_core.read = HostRead;
