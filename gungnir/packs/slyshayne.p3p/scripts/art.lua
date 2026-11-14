@@ -10,7 +10,8 @@
 --
 -- The rest are scripts/art_menus.lua's (the menus' and screens' pictures), scripts/art_titles.lua's (the battle
 -- pages' titles and the RESULT screen's words), scripts/art_screens.lua's (the title's, Config's and the home
--- screen's pieces and the clock's numerals) and scripts/art_fonts.lua's (the fonts).
+-- screen's pieces and the clock's numerals), scripts/art_keyboard.lua's (the name keyboard) and scripts/art_fonts.lua's
+-- (the fonts).
 
 local cri = pack.require("scripts/cri")
 
@@ -19,6 +20,7 @@ local menus = pack.require("scripts/art_menus")
 local fonts = pack.require("scripts/art_fonts")
 local titles = pack.require("scripts/art_titles")
 local screens = pack.require("scripts/art_screens")
+local keyboard = pack.require("scripts/art_keyboard")
 local round, smoothstep, bbox, centre, mask, lit = U.round, U.smoothstep, U.bbox, U.centre, U.mask, U.lit
 local lut = U.lut
 
@@ -192,5 +194,6 @@ function provide(path)
     if id then return headshot(tonumber(id)) end
     id = name:match("^pc_(%d+)$")
     if id then return card_head(tonumber(id)) end
+    if name:find("^kb_") then return keyboard.provide(name) end
     return menus.provide(name) or screens.provide(name) or titles.provide(name, ext) or fonts.provide(name, ext)
 end

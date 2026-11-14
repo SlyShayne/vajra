@@ -9,9 +9,9 @@ each piece's shape in the piece's own frame, which this takes from one captured 
 <capture stem>.ppdmp is a PPSSPP GE frame dump of a frame mid-burst (the WebSocket debugger's gpu.record.dump), and
 <capture stem>.rec the game's piece block at the same moment (4 KiB from 0x09410000, read with memory.read while
 paused; slow the game with game.speed.set first so both are the same frame). The atlas is the numerals' texture
-(128x128, address 093a1c70) from a PPSSPP texture dump. Writes clock_shapes.lua (the pieces' shapes, which the
-pack loads) and clock_numeral_<n>.png. The shapes are the game's, so they stay out of the repository like the
-rest of assets/game.
+(128x128, address 093a1c70) from a PPSSPP texture dump. Writes clock_numeral_<n>.png, and clock_shapes.lua (the
+pieces' shapes, numbers the pack ships and loads) into the pack's scripts/ beside assets/game. The pack's art
+script makes the numerals from the player's disc.
 
 Needs Pillow and zstandard.
 """
@@ -119,8 +119,9 @@ def main(stem, atlas_path, dst):
         tinted.putalpha(cell.getchannel("A"))
         tinted.save(os.path.join(dst, "clock_numeral_%d.png" % n))
     lines += ["  },", "}", ""]
-    open(os.path.join(dst, "clock_shapes.lua"), "w", newline="\n").write("\n".join(lines))
-    print("wrote clock_shapes.lua and 12 numerals to", dst)
+    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(dst))), "scripts")
+    open(os.path.join(scripts, "clock_shapes.lua"), "w", newline="\n").write("\n".join(lines))
+    print("wrote 12 numerals to", dst, "and clock_shapes.lua to", scripts)
 
 
 if __name__ == "__main__":

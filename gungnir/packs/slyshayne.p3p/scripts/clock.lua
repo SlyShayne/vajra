@@ -10,7 +10,7 @@
 -- The block holds 36 piece records (0x34 bytes each; slot 31 unused) at +0x10: each a position, a velocity,
 -- an angle (degrees, clockwise), its turn a frame, a zoom shared by all
 -- (1 until the burst, then up 0.03 a frame) and that zoom's step. A piece is its shape (from the game's own
--- drawing, made by gungnir/tools/p3p_clock.py into assets/game/clock_shapes.lua) turned by its angle and,
+-- drawing, made by gungnir/tools/p3p_clock.py into scripts/clock_shapes.lua) turned by its angle and,
 -- but for the numerals, scaled by the zoom, at its position.
 local M = {}
 
@@ -32,9 +32,9 @@ local TINT_IN = 22
 local midnightSince = nil  -- the frame it turned midnight
 local task = nil           -- the clock task's name, once found
 
-local ok, shapes = pcall(pack.require, "assets/game/clock_shapes")
+local ok, shapes = pcall(pack.require, "scripts/clock_shapes")
 if not ok then
-    log("the clock's pieces aren't built (gungnir/tools/p3p_clock.py): " .. tostring(shapes))
+    log("the clock's pieces can't be read: " .. tostring(shapes))
     shapes = nil
 end
 

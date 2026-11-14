@@ -9,7 +9,9 @@ the game's own keyboard at the second screen's 4x from one frame of it:
 The frame dump is a PPSSPP GE frame dump (.ppdmp, the WebSocket debugger's gpu.record.dump) of the keyboard up
 with the cursor on the first block. The texture dump dir is PPSSPP's TEXTURES/ULUS10512/new with the keyboard's
 textures in it (SaveNewTextures on while it's shown; leave the cursor still a few seconds so its glow is dumped
-too). Writes kb_*.png, which stay out of the repository like the rest of assets/game.
+too). Writes kb_*.png, which stay out of the repository like the rest of assets/game, and the pack's
+scripts/kb_layout.lua: each picture's box and sprites, numbers the pack ships, from which its art script draws the
+same pictures from the player's disc.
 
 Needs Pillow and zstandard.
 """
@@ -139,6 +141,12 @@ def main(dump, tex_dir, out):
             if f.lower().endswith(h + ".png"):
                 textures[int(f[:8], 16)] = Image.open(os.path.join(tex_dir, f)).convert("RGBA")
     os.makedirs(out, exist_ok=True)
+    layout = {}
+
+    def emit(name, sprites, box):
+        """Saves a picture and records it for the pack's kb_layout.lua."""
+        picture(sprites, textures, box).save(os.path.join(out, name))
+        layout[name[:-4]] = (box, [(names[s.tex],) + tuple(s.uv) + (s.x0, s.y0, s.x1, s.y1, s.col) for s in sprites])
     kind = lambda s: names[s.tex]
     keys = [s for s in sprites if s.y0 < BUTTONS_Y]
     buttons = [s for s in sprites if s.y0 >= BUTTONS_Y]
@@ -150,9 +158,9 @@ def main(dump, tex_dir, out):
     bar = [s for s in keys if row(s, BAR)]
     ball = [s for s in keys if kind(s) == "ball"]
     bx, by = min(s.x0 for s in bar), min(s.y0 for s in bar)
-    picture([s.moved(0) for s in bar], textures, (int(bx), int(by), 110, 19)).save(os.path.join(out, "kb_bar.png"))
+    emit("kb_bar.png", [s.moved(0) for s in bar], (int(bx), int(by), 110, 19))
     b = ball[0]
-    picture(ball, textures, (int(b.x0), int(b.y0), 23, 23)).save(os.path.join(out, "kb_ball.png"))
+    emit("kb_ball.png", ball, (int(b.x0), int(b.y0), 23, 23))
     cells = [s.moved(0, CELL) if row(s, BAR) else s for s in keys if row(s, CELL) or row(s, BAR)]
 
     for page in (0, 1):
@@ -188,11 +196,11 @@ def main(dump, tex_dir, out):
         order = lambda s: 0 if kind(s) == "frame" or s.col == NAVY else (1 if row(s, CELL) else 2)
         base.sort(key=order)
         box = (PAGE_X, PAGE_Y, PAGE_W, PAGE_H)
-        picture([s for s in base if order(s) == 0], textures, box).save(os.path.join(out, "kb_frame%d.png" % page))
-        picture([s for s in base if order(s) > 0], textures, box).save(os.path.join(out, "kb_rows%d.png" % page))
+        emit("kb_frame%d.png" % page, [s for s in base if order(s) == 0], box)
+        emit("kb_rows%d.png" % page, [s for s in base if order(s) > 0], box)
         # The letters alone, black (over the cursor's row) and white (the key under the cursor).
-        picture(black, textures, box).save(os.path.join(out, "kb_black%d.png" % page))
-        picture(white, textures, box).save(os.path.join(out, "kb_white%d.png" % page))
+        emit("kb_black%d.png" % page, black, box)
+        emit("kb_white%d.png" % page, white, box)
 
     # Each key's letter on its own, black, for the name as it's written: kb_k<key>.png, the key numbered as the
     # game does (block * 30 + row * 5 + column).
@@ -202,8 +210,7 @@ def main(dump, tex_dir, out):
         k = block(s)
         col = round((s.x0 - 29 - BLOCK_W * k) / 19)
         r = round((s.y0 - 139) / 16)
-        picture([s.moved(0, BLACK)], textures, (int(s.x0), int(s.y0), 17, 17)).save(
-            os.path.join(out, "kb_k%d.png" % (k * 30 + r * 5 + col)))
+        emit("kb_k%d.png" % (k * 30 + r * 5 + col), [s.moved(0, BLACK)], (int(s.x0), int(s.y0), 17, 17))
     # The name's text cursor (a corner of the icons' texture, drawn black) and the cursor's glow, from its texture.
     icons = textures[next(t for t, n in names.items() if n == "icons")]
     bar_ = Image.merge("RGBA", [Image.new("L", (16, 5), 0)] * 3 + [icons.crop((0, 0, 16, 5)).split()[3]])
@@ -225,8 +232,7 @@ def main(dump, tex_dir, out):
         y0 = min(s.y0 for s in group_)
         x1 = max(s.x1 for s in group_)
         y1 = max(s.y1 for s in group_)
-        picture(group_, textures, (int(x0), int(y0), int(x1 - x0 + 0.999), int(y1 - y0 + 0.999))).save(
-            os.path.join(out, name + ".png"))
+        emit(name + ".png", group_, (int(x0), int(y0), int(x1 - x0 + 0.999), int(y1 - y0 + 0.999)))
 
     ok_bg = [s for s in group("ok") if kind(s) == "frame"]
     ok_left = min(ok_bg, key=lambda s: s.x0)
@@ -288,7 +294,25 @@ def main(dump, tex_dir, out):
         t = yy / 269
         grad.putpixel((0, yy), tuple(round(a + (b_ - a) * t) for a, b_ in zip(top, bottom)))
     grad.save(os.path.join(out, "kb_bg.png"))
+    write_layout(layout, out)
     print("wrote the keyboard to", out)
+
+
+def write_layout(layout, out):
+    """kb_layout.lua in the pack's scripts/: each picture's box and sprites, for the art script to draw from the
+    player's disc."""
+    lines = ["-- Made by gungnir/tools/p3p_keyboard.py from a frame of the game's name keyboard: each picture's box",
+             "-- (x, y, w, h in PSP pixels) and its sprites (texture, u0, v0, u1, v1, x0, y0, x1, y1, colour ABGR).",
+             "return {"]
+    for name in sorted(layout):
+        box, sprites = layout[name]
+        lines.append("  %s = { box = { %d, %d, %d, %d }, sprites = {" % ((name,) + tuple(int(v) for v in box)))
+        for sp in sprites:
+            lines.append('    { "%s", %d, %d, %d, %d, %r, %r, %r, %r, 0x%08X },' % sp)
+        lines.append("  } },")
+    lines += ["}", ""]
+    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(out))), "scripts")
+    open(os.path.join(scripts, "kb_layout.lua"), "w", newline="\n").write("\n".join(lines))
 
 
 if __name__ == "__main__":
