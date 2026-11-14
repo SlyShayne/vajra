@@ -669,24 +669,24 @@ void GameScreen::CreateSettingsViews(UI::ViewGroup *rightColumn) {
 			// Picks up packs dropped on the memory stick since the last look.
 			const std::vector<GungnirPackEntry> packs = GungnirHost_PacksForGame(discId, true);
 			const std::string choice = GungnirHost_ChoiceForGame(discId);
-			std::vector<std::string> items = { std::string(ga->T("Automatic")), std::string(ga->T("None")) };
-			int selected = choice == GUNGNIR_CHOICE_NONE ? 1 : 0;
+			// None, Automatic, importing a zip (easier on a handheld than copying it to the memory stick), then the packs.
+			std::vector<std::string> items = { std::string(ga->T("None")), std::string(ga->T("Automatic")), std::string(ga->T("Import pack from zip...")) };
+			static constexpr int FIRST_PACK = 3;
+			int selected = choice == GUNGNIR_CHOICE_NONE ? 0 : 1;
 			for (size_t i = 0; i < packs.size(); i++) {
 				items.push_back(packs[i].name);
 				if (packs[i].folder == choice) {
-					selected = (int)i + 2;
+					selected = (int)i + FIRST_PACK;
 				}
 			}
-			// Last, picking a zip from anywhere: easier on a handheld than copying it to the memory stick.
-			items.push_back(std::string(ga->T("Import pack from zip...")));
 			ListPopupScreen *popup = new ListPopupScreen(ga->T("Companion pack"), items, selected, [this, discId, packs](int index) {
 				if (index == 0) {
-					GungnirHost_SetChoiceForGame(discId, GUNGNIR_CHOICE_AUTO);
-				} else if (index == 1) {
 					GungnirHost_SetChoiceForGame(discId, GUNGNIR_CHOICE_NONE);
-				} else if (index - 2 < (int)packs.size()) {
-					GungnirHost_SetChoiceForGame(discId, packs[index - 2].folder);
-				} else {
+				} else if (index == 1) {
+					GungnirHost_SetChoiceForGame(discId, GUNGNIR_CHOICE_AUTO);
+				} else if (index >= FIRST_PACK && index - FIRST_PACK < (int)packs.size()) {
+					GungnirHost_SetChoiceForGame(discId, packs[index - FIRST_PACK].folder);
+				} else if (index == 2) {
 					auto ga = GetI18NCategory(I18NCat::GAME);
 					System_BrowseForFile(GetRequesterToken(), ga->T("Import pack from zip..."), BrowseFileType::ZIP, [this](std::string_view value, int) {
 						if (value.empty()) {
